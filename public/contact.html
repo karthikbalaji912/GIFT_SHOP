@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact Us — FRIENDZ GIFT SHOP</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+    <section class="page-hero-strip"><div class="container"><div class="breadcrumb"><a href="/">Home</a><span>/</span><span>Contact</span></div><h1>Contact Us</h1><p style="color:#d4e2db;margin-top:6px;">Questions about an order, product availability, or bulk school/office supplies? We're happy to help.</p></div></section>
+    <main class="container">
+        <div class="two-col-layout">
+            <div class="panel-card">
+                <h2>Send Us a Message</h2>
+                <form id="contactForm">
+                    <div class="form-row">
+                        <div class="form-group"><label class="form-label">Your Name *</label><input id="cName" class="form-control" required></div>
+                        <div class="form-group"><label class="form-label">Phone Number</label><input id="cPhone" class="form-control"></div>
+                    </div>
+                    <div class="form-group"><label class="form-label">Email Address *</label><input id="cEmail" type="email" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Subject</label><input id="cSubj" class="form-control" placeholder="Order help, bulk quote, product query…"></div>
+                    <div class="form-group"><label class="form-label">Message *</label><textarea id="cMsg" class="form-control" rows="5" required minlength="10"></textarea></div>
+                    <button type="submit" class="btn btn-primary btn-lg">Send Message</button>
+                </form>
+                <hr style="border:none;border-top:1px solid var(--border);margin:26px 0;">
+                <h3 style="margin-bottom:6px;">Custom, Bulk &amp; Corporate Gift Enquiry</h3>
+                <p class="form-hint" style="margin-bottom:14px;">Planning return gifts, corporate hampers, or festive gift boxes? Log your enquiry and continue instantly on WhatsApp.</p>
+                <form id="bulkWaForm">
+                    <div class="form-row">
+                        <div class="form-group"><label class="form-label">Name *</label><input id="bwName" class="form-control" required></div>
+                        <div class="form-group"><label class="form-label">Enquiry Type</label><select id="bwType" class="form-control"><option value="custom_gift">Custom Gift Request</option><option value="bulk_gift">Bulk / Return Gift Enquiry</option><option value="corporate_gift">Corporate Gift Enquiry</option><option value="festival_gift">Festival Gift Enquiry</option><option value="gift_wrap">Gift Wrapping Enquiry</option></select></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label class="form-label">Phone (optional)</label><input id="bwPhone" class="form-control"></div>
+                        <div class="form-group"><label class="form-label">Approx. Quantity</label><input id="bwQty" type="number" min="1" value="10" class="form-control"></div>
+                    </div>
+                    <div class="form-group"><label class="form-label">Tell us what you need *</label><textarea id="bwMsg" class="form-control" rows="3" required placeholder="Occasion, budget per gift, preferred items…"></textarea></div>
+                    <button type="submit" class="btn btn-whatsapp btn-lg">Save &amp; Chat on WhatsApp &rarr;</button>
+                </form>
+            </div>
+            <aside class="panel-card" id="contactDetailsCard">
+                <h3>Store Information</h3>
+                <p class="form-hint">Loading store contact details…</p>
+            </aside>
+        </div>
+    </main>
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>
+        document.addEventListener("friendz:ready", () => {
+            const s = Friendz.settings || {};
+            const card = document.getElementById("contactDetailsCard");
+            const rows = [];
+            if (s.storeAddress) rows.push(`<p style="margin-bottom:12px;"><strong>Address:</strong><br>${Friendz.esc(s.storeAddress)}</p>`);
+            if (s.contactPhone) rows.push(`<p style="margin-bottom:12px;"><strong>Phone:</strong><br><a href="tel:${Friendz.esc(s.contactPhone)}" style="color:var(--emerald-800);font-weight:700;">${Friendz.esc(s.contactPhone)}</a></p>`);
+            if (s.contactEmail) rows.push(`<p style="margin-bottom:12px;"><strong>Email:</strong><br><a href="mailto:${Friendz.esc(s.contactEmail)}" style="color:var(--emerald-800);font-weight:700;">${Friendz.esc(s.contactEmail)}</a></p>`);
+            if (Friendz.brand?.contactInfo?.businessHours) rows.push(`<p style="margin-bottom:12px;"><strong>Business Hours:</strong><br>${Friendz.esc(Friendz.brand.contactInfo.businessHours)}</p>`);
+            if (Friendz.brand?.contactInfo?.googleMapsUrl) rows.push(`<a href="${Friendz.esc(Friendz.brand.contactInfo.googleMapsUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-block" style="margin-top:8px;">Open in Google Maps &rarr;</a>`);
+            if (Friendz.brand?.contactInfo?.instagramUrl) rows.push(`<a href="${Friendz.esc(Friendz.brand.contactInfo.instagramUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-block" style="margin-top:8px;">Follow on Instagram &rarr;</a>`);
+            if (Friendz.waNumber()) rows.push(`<a href="${Friendz.esc(Friendz.waLink("Hello FRIENDZ GIFT SHOP! I have a question."))}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-block" style="margin-top:10px;">Chat on WhatsApp (${Friendz.esc(Friendz.waDisplayNumber())}) &rarr;</a>`);
+            if (rows.length === 0) {
+                rows.push(`<p style="color:var(--text-muted);font-size:0.9rem;line-height:1.68;">Please use the contact form to reach our team directly &mdash; we&rsquo;ll be happy to help with gift ideas, stock availability, or bulk return-gift inquiries.</p>`);
+            }
+            card.innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;"><img src="/assets/logo-400.webp" alt="FRIENDZ" style="width:48px;height:48px;object-fit:contain;border-radius:50%;border:1.5px solid var(--gold-500);"><div><h3 style="margin:0;">${Friendz.esc(s.storeName || "FRIENDZ GIFT SHOP")}</h3><span class="form-hint">${s.isShopOpen === false ? "Currently Closed" : "Open for Orders"}</span></div></div>${rows.join("")}`;
+
+            document.getElementById("contactForm").addEventListener("submit", async e => {
+                e.preventDefault();
+                try {
+                    const res = await Friendz.api("/api/contact", {
+                        method: "POST",
+                        body: {
+                            name: document.getElementById("cName").value,
+                            phone: document.getElementById("cPhone").value,
+                            email: document.getElementById("cEmail").value,
+                            subject: document.getElementById("cSubj").value,
+                            message: document.getElementById("cMsg").value
+                        }
+                    });
+                    Friendz.toast(res.message);
+                    e.target.reset();
+                } catch (err) { Friendz.toast(err.message, "error"); }
+            });
+
+            document.getElementById("bulkWaForm")?.addEventListener("submit", e => {
+                e.preventDefault();
+                const name = document.getElementById("bwName").value.trim();
+                const type = document.getElementById("bwType").value;
+                const phone = document.getElementById("bwPhone").value.trim();
+                const qty = Number(document.getElementById("bwQty").value) || 1;
+                const msg = document.getElementById("bwMsg").value.trim();
+                const formatted = `FRIENDZ GIFT SHOP\n\nEnquiry Type: ${type.replace(/_/g, " ").toUpperCase()}\nName: ${name}\nApprox Qty: ${qty}\n${phone ? `Phone: ${phone}\n` : ""}\nDetails:\n${msg}`;
+                Friendz.logAndOpenWa({ enquiryType: type, customerName: name, phone, quantity: qty, message: formatted });
+                Friendz.toast("Enquiry saved! Opening WhatsApp.");
+                e.target.reset();
+            });
+        });
+    </script>
+</body>
+</html>

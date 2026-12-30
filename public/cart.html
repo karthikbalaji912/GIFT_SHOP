@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart — FRIENDZ GIFT SHOP</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <section class="page-hero-strip">
+        <div class="container">
+            <div class="breadcrumb"><a href="/">Home</a><span>/</span><span>Shopping Cart</span></div>
+            <h1>Your Shopping Cart</h1>
+        </div>
+    </section>
+
+    <main class="container" id="cartPageRoot">
+        <div class="skeleton" style="height:260px;margin:36px 0;"></div>
+    </main>
+
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>
+        (function () {
+            function render() {
+                const root = document.getElementById("cartPageRoot");
+                const cart = Friendz.cart || { items: [] };
+                const items = cart.items || [];
+
+                if (items.length === 0) {
+                    root.innerHTML = `
+                        <div style="padding:56px 0;">
+                            <div class="empty-state">
+                                <img src="/assets/logo-400.webp" alt="FRIENDZ" style="width:76px;height:76px;object-fit:contain;border-radius:50%;margin:0 auto 16px;border:2px solid var(--gold-500);">
+                                <h3>Your cart is feeling light</h3>
+                                <p>Explore our pens, notebooks, art kits, exam essentials, and thoughtful gifts to fill it up.</p>
+                                <a href="/shop.html" class="btn btn-primary btn-lg">Continue Shopping →</a>
+                            </div>
+                        </div>`;
+                    return;
+                }
+
+                const stockWarn = (cart.stockErrors || []).map(e => `<div style="background:var(--crimson-100);color:var(--crimson-700);padding:10px 14px;border-radius:10px;font-size:0.86rem;font-weight:600;margin-bottom:10px;">${Friendz.esc(e.message)}</div>`).join("");
+
+                root.innerHTML = `
+                    <div class="two-col-layout">
+                        <div class="panel-card">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                                <h2 style="margin:0;">Cart Items (${items.reduce((s, i) => s + i.quantity, 0)})</h2>
+                                <a href="/shop.html" style="font-size:0.86rem;font-weight:700;color:var(--emerald-800);">← Continue Shopping</a>
+                            </div>
+                            ${stockWarn}
+                            <div>
+                                ${items.map(it => `
+                                    <div class="cart-table-item">
+                                        <a href="/product.html?slug=${encodeURIComponent(it.slug || it.sku)}">
+                                            <img src="${Friendz.esc(Friendz.imgSrc(it.image))}" alt="${Friendz.esc(it.name)}">
+                                        </a>
+                                        <div>
+                                            <a href="/product.html?slug=${encodeURIComponent(it.slug || it.sku)}" style="font-weight:700;font-size:1rem;color:var(--emerald-900);">${Friendz.esc(it.name)}</a>
+                                            <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">SKU: ${Friendz.esc(it.sku)}${it.variantLabel ? ` · ${Friendz.esc(it.variantLabel)}` : ""}</div>
+                                            <div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                                <strong style="color:var(--emerald-900);">${Friendz.inr(it.unitPrice)}</strong>
+                                                ${it.mrp > it.unitPrice ? `<span class="pc-mrp">${Friendz.inr(it.mrp)}</span>` : ""}
+                                                <span class="badge ${it.inStock ? "badge-stock-ok" : "badge-stock-out"}">${it.inStock ? `${it.availableStock} in stock` : "Stock issue"}</span>
+                                            </div>
+                                            <button type="button" class="cd-remove" data-rm="${Friendz.esc(it.sku)}" data-var="${Friendz.esc(it.variantSku || "")}" style="margin-top:8px;">Remove item</button>
+                                        </div>
+                                        <div class="cart-line-right" style="text-align:right;">
+                                            <div class="pc-qty" style="display:inline-flex;">
+                                                <button type="button" data-dec="${Friendz.esc(it.sku)}" data-var="${Friendz.esc(it.variantSku || "")}" data-qty="${it.quantity}">−</button>
+                                                <span>${it.quantity}</span>
+                                                <button type="button" data-inc="${Friendz.esc(it.sku)}" data-var="${Friendz.esc(it.variantSku || "")}" data-qty="${it.quantity}">+</button>
+                                            </div>
+                                            <div style="font-size:1.1rem;font-weight:800;color:var(--emerald-900);margin-top:8px;">${Friendz.inr(it.lineTotal)}</div>
+                                        </div>
+                                    </div>
+                                `).join("")}
+                            </div>
+                        </div>
+
+                        <aside class="panel-card" style="position:sticky;top:96px;">
+                            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+                                <img src="/assets/logo-400.webp" alt="FRIENDZ" style="width:36px;height:36px;object-fit:contain;border-radius:50%;border:1px solid var(--gold-500);">
+                                <h3 style="margin:0;">Order Summary</h3>
+                            </div>
+
+                            <form id="couponForm" style="display:flex;gap:8px;margin-bottom:16px;">
+                                <input type="text" id="couponInput" class="form-control" placeholder="Coupon code" value="${Friendz.esc(cart.couponCode || "")}" style="text-transform:uppercase;padding:9px 12px;">
+                                <button type="submit" class="btn btn-outline btn-sm">Apply</button>
+                                ${cart.couponCode ? `<button type="button" id="removeCouponBtn" class="btn btn-soft btn-sm">✕</button>` : ""}
+                            </form>
+
+                            <div class="summary-row"><span>Subtotal</span><strong>${Friendz.inr(cart.subtotal)}</strong></div>
+                            ${cart.itemDiscount > 0 ? `<div class="summary-row" style="color:var(--success);"><span>MRP Discount</span><strong>− ${Friendz.inr(cart.itemDiscount)}</strong></div>` : ""}
+                            ${cart.couponDiscount > 0 ? `<div class="summary-row" style="color:var(--success);"><span>Coupon (${Friendz.esc(cart.couponCode)})</span><strong>− ${Friendz.inr(cart.couponDiscount)}</strong></div>` : ""}
+                            <div class="summary-row"><span>Estimated Delivery</span><strong>${cart.shippingCharge > 0 ? Friendz.inr(cart.shippingCharge) : "FREE"}</strong></div>
+                            ${cart.taxAmount > 0 ? `<div class="summary-row"><span>${Friendz.esc(cart.taxLabel || "GST")} (${cart.taxRate}%)</span><strong>${Friendz.inr(cart.taxAmount)}</strong></div>` : ""}
+                            <div class="summary-row grand"><span>Grand Total</span><span>${Friendz.inr(cart.grandTotal)}</span></div>
+
+                            ${cart.totalSavings > 0 ? `<div class="savings-pill">You save ${Friendz.inr(cart.totalSavings)} on this order!</div>` : ""}
+                            ${cart.amountForFreeShipping > 0 ? `<p class="form-hint" style="margin-top:10px;text-align:center;">Add ${Friendz.inr(cart.amountForFreeShipping)} more for FREE standard delivery.</p>` : ""}
+
+                            <div class="form-group" style="margin-top:14px;">
+                                <label class="form-label" for="cartPinInput">Delivery PIN Code (optional for WhatsApp enquiry)</label>
+                                <input id="cartPinInput" class="form-control" maxlength="6" placeholder="e.g. 600001" style="padding:8px 12px;">
+                            </div>
+                            <a href="/checkout.html" class="btn btn-primary btn-lg btn-block" style="margin-top:12px;">Continue with Website Checkout &rarr;</a>
+                            ${Friendz.waCfg().cartOrderEnabled !== false ? `
+                                <button type="button" class="btn btn-whatsapp btn-lg btn-block" id="cartWaOrderBtn" style="margin-top:10px;">${Friendz.esc(Friendz.waCfg().ctaTexts?.cartOrder || "ORDER VIA WHATSAPP")}</button>
+                                <button type="button" class="btn btn-soft btn-sm btn-block" id="cartWaShareBtn" style="margin-top:8px;">Share Cart on WhatsApp</button>
+                                <p class="form-hint" style="text-align:center;margin-top:8px;">A WhatsApp enquiry opens a chat with FRIENDZ &mdash; it does not complete or confirm payment.</p>
+                            ` : ""}
+                            <a href="/shop.html" class="btn btn-soft btn-block" style="margin-top:8px;">Continue Shopping</a>
+                            <p class="form-hint" style="text-align:center;margin-top:10px;">All prices &amp; discounts are verified securely on our server at checkout.</p>
+                        </aside>
+                    </div>
+                `;
+
+                root.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", () => Friendz.updateCartQty(b.dataset.dec, Number(b.dataset.qty) - 1, b.dataset.var)));
+                root.querySelectorAll("[data-inc]").forEach(b => b.addEventListener("click", () => Friendz.updateCartQty(b.dataset.inc, Number(b.dataset.qty) + 1, b.dataset.var)));
+                root.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => Friendz.removeFromCart(b.dataset.rm, b.dataset.var)));
+
+                document.getElementById("couponForm")?.addEventListener("submit", async e => {
+                    e.preventDefault();
+                    const code = document.getElementById("couponInput").value.trim().toUpperCase();
+                    if (Friendz.user) {
+                        try {
+                            const res = await Friendz.api("/api/cart/coupon", { method: "POST", body: { code } });
+                            Friendz.cart = res;
+                            Friendz.toast(res.message);
+                            render();
+                        } catch (err) {
+                            Friendz.toast(err.message, "error");
+                        }
+                    } else {
+                        const guest = Friendz.getGuestCart();
+                        const preview = await Friendz.api("/api/cart/price-preview", { method: "POST", body: { items: guest.items, couponCode: code } });
+                        if (code && !preview.couponValid) {
+                            Friendz.toast(preview.couponMessage || "Invalid coupon code.", "error");
+                            return;
+                        }
+                        guest.couponCode = preview.couponCode || "";
+                        Friendz.saveGuestCart(guest);
+                        Friendz.cart = preview;
+                        Friendz.toast(preview.couponMessage || "Coupon updated.");
+                        render();
+                    }
+                });
+
+                document.getElementById("removeCouponBtn")?.addEventListener("click", async () => {
+                    if (Friendz.user) {
+                        Friendz.cart = await Friendz.api("/api/cart/coupon", { method: "POST", body: { code: "" } });
+                    } else {
+                        const guest = Friendz.getGuestCart();
+                        guest.couponCode = "";
+                        Friendz.saveGuestCart(guest);
+                        await Friendz.refreshCart();
+                    }
+                    render();
+                });
+
+                document.getElementById("cartWaOrderBtn")?.addEventListener("click", () => {
+                    const pincode = document.getElementById("cartPinInput")?.value.trim() || "";
+                    Friendz.logAndOpenWa({
+                        enquiryType: "cart",
+                        message: Friendz.buildCartWaMessage(cart, { pincode })
+                    });
+                });
+                document.getElementById("cartWaShareBtn")?.addEventListener("click", () => {
+                    const txt = Friendz.buildCartWaMessage(cart);
+                    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank", "noopener,noreferrer");
+                });
+            }
+
+            document.addEventListener("friendz:ready", render);
+            document.addEventListener("friendz:cart-updated", render);
+        })();
+    </script>
+</body>
+</html>

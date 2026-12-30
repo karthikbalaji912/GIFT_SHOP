@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Orders — FRIENDZ GIFT SHOP</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+    <section class="page-hero-strip">
+        <div class="container">
+            <div class="breadcrumb"><a href="/account.html">Account</a><span>/</span><span>My Orders</span></div>
+            <h1>My Orders</h1>
+        </div>
+    </section>
+    <main class="container" style="padding:36px 20px 64px;" id="ordersRoot"></main>
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>
+        (function () {
+            const FLOW = ["Order Placed", "Confirmed", "Processing", "Packed", "Shipped", "Out for Delivery", "Delivered"];
+
+            function renderTimeline(order) {
+                if (["Cancelled", "Return Requested", "Refunded"].includes(order.status)) {
+                    return `<div style="padding:12px;background:var(--crimson-100);color:var(--crimson-700);border-radius:10px;font-weight:700;font-size:0.88rem;margin:12px 0;">Status: ${Friendz.esc(order.status)} ${order.cancelReason ? `— ${Friendz.esc(order.cancelReason)}` : ""}</div>`;
+                }
+                const idx = FLOW.indexOf(order.status);
+                return `<div class="order-timeline">${FLOW.map((st, i) => {
+                    const cls = i < idx ? "done" : i === idx ? "done current" : "";
+                    const hist = (order.statusHistory || []).find(h => h.status === st);
+                    return `<div class="tl-step ${cls}"><span class="tl-dot"></span><div><strong style="font-size:0.88rem;">${st}</strong>${hist ? `<div class="form-hint">${new Date(hist.changedAt).toLocaleString("en-IN")} ${hist.note ? `· ${Friendz.esc(hist.note)}` : ""}</div>` : ""}</div></div>`;
+                }).join("")}</div>`;
+            }
+
+            async function load() {
+                const root = document.getElementById("ordersRoot");
+                if (!Friendz.user) {
+                    root.innerHTML = `<div class="empty-state"><h3>Sign in to view your orders</h3><p>Or track a guest order using your Order ID &amp; phone number.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"><a href="/account.html?next=/orders.html" class="btn btn-primary">Sign In</a><a href="/track-order.html" class="btn btn-outline">Track Guest Order</a></div></div>`;
+                    return;
+                }
+                try {
+                    const orders = await Friendz.api("/api/orders/my");
+                    if (!orders.length) {
+                        root.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📦</div><h3>No orders yet</h3><p>Start shopping to see your orders, timelines, and downloadable invoices here.</p><a href="/shop.html" class="btn btn-primary">Browse Catalog</a></div>`;
+                        return;
+                    }
+                    root.innerHTML = orders.map(o => {
+                        const canCancel = ["Order Placed", "Confirmed", "Processing"].includes(o.status);
+                        const canReturn = o.status === "Delivered";
+                        return `
+                            <article class="panel-card" style="margin-bottom:20px;">
+                                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--ivory-200);padding-bottom:14px;margin-bottom:14px;">
+                                    <div>
+                                        <h3 style="margin:0 0 4px;">Order ${Friendz.esc(o.orderNumber)}</h3>
+                                        <span class="form-hint">Placed ${new Date(o.createdAt).toLocaleString("en-IN")} · ${Friendz.esc(o.paymentMethod)} (${Friendz.esc(o.paymentStatus.toUpperCase())})</span>
+                                    </div>
+                                    <div style="text-align:right;">
+                                        <span class="badge ${o.status === "Delivered" ? "badge-stock-ok" : ["Cancelled", "Refunded"].includes(o.status) ? "badge-stock-out" : "badge-best"}">${Friendz.esc(o.status)}</span>
+                                        <div style="font-size:1.25rem;font-weight:800;color:var(--emerald-900);margin-top:4px;">${Friendz.inr(o.grandTotal)}</div>
+                                    </div>
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
+                                    <div>
+                                        <strong style="font-size:0.86rem;color:var(--emerald-900);">Items Purchased</strong>
+                                        ${o.items.map(i => `
+                                            <div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--ivory-100);align-items:center;">
+                                                <img src="${Friendz.esc(Friendz.imgSrc(i.image))}" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:8px;">
+                                                <div style="flex:1;font-size:0.86rem;"><strong>${Friendz.esc(i.name)}</strong><div class="form-hint">Qty ${i.quantity} × ${Friendz.inr(i.unitPrice)}</div></div>
+                                                <strong>${Friendz.inr(i.lineTotal)}</strong>
+                                            </div>`).join("")}
+                                    </div>
+                                    <div>
+                                        <strong style="font-size:0.86rem;color:var(--emerald-900);">Tracking Timeline</strong>
+                                        ${renderTimeline(o)}
+                                    </div>
+                                </div>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--ivory-200);">
+                                    <a href="/api/orders/${encodeURIComponent(o.orderNumber)}/invoice" target="_blank" class="btn btn-outline btn-sm">Download Invoice (PDF)</a>
+                                    ${canCancel ? `<button type="button" class="btn btn-soft btn-sm" style="color:var(--crimson-600);" data-cancel="${Friendz.esc(o.orderNumber)}">Cancel Order</button>` : ""}
+                                    ${canReturn ? `<button type="button" class="btn btn-soft btn-sm" data-return="${Friendz.esc(o.orderNumber)}">Request Return</button>` : ""}
+                                    <a href="/contact.html" class="btn btn-soft btn-sm">Contact Support</a>
+                                </div>
+                            </article>`;
+                    }).join("");
+
+                    root.querySelectorAll("[data-cancel]").forEach(btn => btn.addEventListener("click", async () => {
+                        const reason = prompt("Reason for cancelling this order (optional):") ?? null;
+                        if (reason === null) return;
+                        try {
+                            await Friendz.api(`/api/orders/${encodeURIComponent(btn.dataset.cancel)}/cancel`, { method: "POST", body: { reason } });
+                            Friendz.toast("Order cancelled and stock restored.");
+                            load();
+                        } catch (err) { Friendz.toast(err.message, "error"); }
+                    }));
+
+                    root.querySelectorAll("[data-return]").forEach(btn => btn.addEventListener("click", async () => {
+                        const reason = prompt("Please describe why you'd like to return this order:");
+                        if (!reason) return;
+                        try {
+                            const res = await Friendz.api(`/api/orders/${encodeURIComponent(btn.dataset.return)}/return`, { method: "POST", body: { reason } });
+                            Friendz.toast(res.message);
+                            load();
+                        } catch (err) { Friendz.toast(err.message, "error"); }
+                    }));
+                } catch (err) {
+                    root.innerHTML = `<div class="empty-state"><p>${Friendz.esc(err.message)}</p></div>`;
+                }
+            }
+
+            document.addEventListener("friendz:ready", load);
+        })();
+    </script>
+</body>
+</html>

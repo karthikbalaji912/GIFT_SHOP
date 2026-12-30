@@ -1,0 +1,158 @@
+# =====================================================================
+# FRIENDZ GIFT SHOP — Netlify Deployment Configuration
+# Preserves exact Express API routes, clean URLs, static assets & PDFs.
+# =====================================================================
+
+[build]
+  publish = "public"
+  command = "npm run build"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[functions]
+  node_bundler = "nft"
+  included_files = [
+    "public/assets/logo-512.png",
+    "public/404.html",
+    "node_modules/pdfkit/js/data/**"
+  ]
+
+# ---- API & SEO proxy to serverless Express function ----
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sitemap.xml"
+  to = "/.netlify/functions/api/api/seo/sitemap.xml"
+  status = 200
+  force = true
+
+# ---- Legacy & Admin entry redirects (matches server.js) ----
+[[redirects]]
+  from = "/stationary.html"
+  to = "/admin/index.html"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin/index.html"
+  status = 302
+  force = true
+
+# ---- Clean URL aliases (matches server.js) ----
+[[redirects]]
+  from = "/collections/:slug"
+  to = "/shop.html"
+  status = 200
+
+[[redirects]]
+  from = "/shop"
+  to = "/shop.html"
+  status = 200
+
+[[redirects]]
+  from = "/product/:slug"
+  to = "/product.html"
+  status = 200
+
+[[redirects]]
+  from = "/cart"
+  to = "/cart.html"
+  status = 200
+
+[[redirects]]
+  from = "/checkout"
+  to = "/checkout.html"
+  status = 200
+
+[[redirects]]
+  from = "/account"
+  to = "/account.html"
+  status = 200
+
+[[redirects]]
+  from = "/wishlist"
+  to = "/wishlist.html"
+  status = 200
+
+[[redirects]]
+  from = "/orders"
+  to = "/orders.html"
+  status = 200
+
+[[redirects]]
+  from = "/track-order"
+  to = "/track-order.html"
+  status = 200
+
+[[redirects]]
+  from = "/contact"
+  to = "/contact.html"
+  status = 200
+
+[[redirects]]
+  from = "/faq"
+  to = "/faq.html"
+  status = 200
+
+[[redirects]]
+  from = "/policies"
+  to = "/policies.html"
+  status = 200
+
+# ---- Custom 404 fallback ----
+[[redirects]]
+  from = "/*"
+  to = "/404.html"
+  status = 404
+
+# ---- Security & Caching Headers ----
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "no-store, private"
+    Pragma = "no-cache"
+
+[[headers]]
+  for = "/.netlify/functions/*"
+  [headers.values]
+    Cache-Control = "no-store, private"
+    Pragma = "no-cache"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, must-revalidate"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, must-revalidate"
+
+[[headers]]
+  for = "/admin/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, must-revalidate"
+
+[[headers]]
+  for = "/admin/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, must-revalidate"

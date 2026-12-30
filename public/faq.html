@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAQ — FRIENDZ GIFT SHOP</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+    <section class="page-hero-strip"><div class="container"><div class="breadcrumb"><a href="/">Home</a><span>/</span><span>FAQ</span></div><h1>Frequently Asked Questions</h1></div></section>
+    <main class="container" style="padding:44px 20px 68px;">
+        <div class="faq-list">
+            <div class="faq-item open"><button type="button" class="faq-q"><span>How do I place an order?</span><span class="plus">+</span></button><div class="faq-a">Add products to your cart from the Shop or Product Detail page, click Checkout, enter your contact and delivery address, choose shipping and payment method, and confirm. You'll immediately receive a unique Order ID and printable PDF invoice.</div></div>
+            <div class="faq-item"><button type="button" class="faq-q"><span>What payment methods do you accept?</span><span class="plus">+</span></button><div class="faq-a">Cash on Delivery (COD) is available up to the configured limit. UPI transfer and Razorpay online payments appear automatically once configured by the store owner.</div></div>
+            <div class="faq-item"><button type="button" class="faq-q"><span>How is shipping cost calculated?</span><span class="plus">+</span></button><div class="faq-a">Standard delivery is free above the free-shipping threshold shown in the announcement bar and cart drawer. Express delivery and free Store Pickup options are also selectable at checkout.</div></div>
+            <div class="faq-item"><button type="button" class="faq-q"><span>Can I cancel an order or request a return?</span><span class="plus">+</span></button><div class="faq-a">Orders in Placed, Confirmed, or Processing status can be cancelled directly from My Orders, and inventory is restored automatically. Delivered orders have a Request Return button for quick review.</div></div>
+            <div class="faq-item"><button type="button" class="faq-q"><span>Why does the store sometimes say "Closed"?</span><span class="plus">+</span></button><div class="faq-a">When the shop closes at the end of the day using our daily closing workflow, customers see a live notice. Depending on store policy, browsing always remains open and checkout resumes when the shop reopens.</div></div>
+            <div class="faq-item"><button type="button" class="faq-q"><span>Can I apply coupon codes?</span><span class="plus">+</span></button><div class="faq-a">Yes! Enter your coupon code on the Cart page. All coupon rules (expiry, minimum order value, category limits, usage limits) are securely verified on our server.</div></div>
+            <div class="faq-item"><button type="button" class="faq-q"><span>How do I download my invoice?</span><span class="plus">+</span></button><div class="faq-a">Open My Orders (when signed in) or Track Order (using your Order ID &amp; phone number) and click "Download PDF Invoice".</div></div>
+        </div>
+        <div style="text-align:center;margin-top:36px;">
+            <p style="color:var(--text-muted);margin-bottom:12px;">Still have a question? Chat directly with our team.</p>
+            <a href="https://wa.me/918838632600?text=Hello%20FRIENDZ%20GIFT%20SHOP!%20I%20have%20a%20question." target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp">Chat on WhatsApp (+91 883 863 2600)</a>
+        </div>
+    </main>
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>document.querySelectorAll(".faq-q").forEach(b => b.addEventListener("click", () => b.closest(".faq-item").classList.toggle("open")));</script>
+</body>
+</html>

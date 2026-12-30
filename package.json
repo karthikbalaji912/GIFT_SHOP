@@ -1,0 +1,38 @@
+{
+  "name": "friendz-stationery-shop",
+  "version": "2.0.0",
+  "description": "FRIENDZ Stationery & Gift Shop — Full-stack e-commerce platform, inventory management, and analytics suite.",
+  "main": "server.js",
+  "scripts": {
+    "build": "node src/scripts/buildCheck.js",
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "migrate": "node src/scripts/migrate.js",
+    "create-admin": "node src/scripts/createAdmin.js",
+    "seed:dev": "node src/scripts/seedDev.js",
+    "test": "node tests/run-tests.js"
+  },
+  "keywords": [
+    "stationery",
+    "gift-shop",
+    "ecommerce",
+    "inventory",
+    "express",
+    "mongodb"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.8.0",
+    "multer": "^2.0.0",
+    "node-telegram-bot-api": "^1.2.0",
+    "pdfkit": "^0.16.0",
+    "serverless-http": "^3.2.0"
+  }
+}

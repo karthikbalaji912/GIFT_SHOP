@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wishlist — FRIENDZ GIFT SHOP</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+    <section class="page-hero-strip"><div class="container"><div class="breadcrumb"><a href="/">Home</a><span>/</span><span>Wishlist</span></div><h1>My Wishlist</h1></div></section>
+    <main class="container" style="padding:36px 20px 64px;" id="wishRoot"></main>
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>
+        (function () {
+            async function load() {
+                const root = document.getElementById("wishRoot");
+                if (!Friendz.user) {
+                    root.innerHTML = `<div class="empty-state"><div class="empty-state-icon">♡</div><h3>Sign in to see your saved wishlist</h3><p>Save your favourite pens, art kits, and gift ideas across devices.</p><a href="/account.html?next=/wishlist.html" class="btn btn-primary">Sign In / Register</a></div>`;
+                    return;
+                }
+                const { products } = await Friendz.api("/api/wishlist");
+                if (!products.length) {
+                    root.innerHTML = `<div class="empty-state"><div class="empty-state-icon">♡</div><h3>Your wishlist is empty</h3><p>Tap the heart icon on any product to save it here for later.</p><a href="/shop.html" class="btn btn-primary">Explore Products</a></div>`;
+                    return;
+                }
+                root.innerHTML = `<div class="products-grid">${products.map(p => `
+                    <article class="product-card">
+                        <div class="pc-media">
+                            <a href="/product.html?slug=${encodeURIComponent(p.slug || p.sku)}"><img src="${Friendz.esc(Friendz.imgSrc((p.images && p.images[0]) || p.img))}" alt="${Friendz.esc(p.name)}" loading="lazy"></a>
+                        </div>
+                        <div class="pc-body">
+                            <div class="pc-meta"><span>${Friendz.esc(p.brandName || "FRIENDZ")}</span><span>${p.inStock ? "In Stock" : "Out"}</span></div>
+                            <a href="/product.html?slug=${encodeURIComponent(p.slug || p.sku)}" class="pc-title">${Friendz.esc(p.name)}</a>
+                            <div class="pc-price-row"><span class="pc-price">${Friendz.inr(p.price)}</span>${p.mrp > p.price ? `<span class="pc-mrp">${Friendz.inr(p.mrp)}</span>` : ""}</div>
+                            <div style="display:flex;gap:8px;margin-top:auto;padding-top:10px;flex-wrap:wrap;">
+                                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-move="${Friendz.esc(p.sku)}" data-pid="${Friendz.esc(p._id)}" ${!p.inStock ? "disabled" : ""}>Move to Cart</button>
+                                <button type="button" class="btn btn-whatsapp-outline btn-sm" data-wl-wa="${Friendz.esc(p.sku)}" data-wl-name="${Friendz.esc(p.name)}" data-wl-price="${p.price}" data-wl-slug="${Friendz.esc(p.slug || p.sku)}" title="Enquire on WhatsApp">WA</button>
+                                <button type="button" class="btn btn-soft btn-sm" data-rmw="${Friendz.esc(p._id)}" title="Remove">✕</button>
+                            </div>
+                        </div>
+                    </article>`).join("")}</div>`;
+
+                root.querySelectorAll("[data-move]").forEach(btn => btn.addEventListener("click", async () => {
+                    const ok = await Friendz.addToCart(btn.dataset.move, 1, "", false);
+                    if (ok) {
+                        await Friendz.api(`/api/wishlist/${btn.dataset.pid}`, { method: "DELETE" });
+                        Friendz.wishlistIds.delete(btn.dataset.pid);
+                        Friendz.updateHeaderBadges();
+                        load();
+                    }
+                }));
+                root.querySelectorAll("[data-rmw]").forEach(btn => btn.addEventListener("click", async () => {
+                    await Friendz.api(`/api/wishlist/${btn.dataset.rmw}`, { method: "DELETE" });
+                    Friendz.wishlistIds.delete(btn.dataset.rmw);
+                    Friendz.updateHeaderBadges();
+                    Friendz.toast("Removed from wishlist.");
+                    load();
+                }));
+                root.querySelectorAll("[data-wl-wa]").forEach(btn => btn.addEventListener("click", () => {
+                    const d = btn.dataset;
+                    Friendz.logAndOpenWa({
+                        enquiryType: "wishlist", sku: d.wlWa, productName: d.wlName,
+                        message: Friendz.buildProductWaMessage({ sku: d.wlWa, name: d.wlName, price: Number(d.wlPrice), slug: d.wlSlug }, 1, null, "ask")
+                    });
+                }));
+            }
+            document.addEventListener("friendz:ready", load);
+        })();
+    </script>
+</body>
+</html>

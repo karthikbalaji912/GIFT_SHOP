@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Account — FRIENDZ GIFT SHOP</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+    <main class="container" id="accountRoot"><div class="skeleton" style="height:360px;margin:48px auto;max-width:480px;"></div></main>
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>
+        (function () {
+            const params = new URLSearchParams(location.search);
+            const nextUrl = params.get("next") || "";
+            const resetToken = params.get("resetToken") || "";
+            let authMode = resetToken ? "reset" : "login";
+            let acctTab = "profile";
+            let addresses = [];
+
+            function renderAuthView() {
+                const root = document.getElementById("accountRoot");
+                let bodyHtml = "";
+                if (authMode === "login") {
+                    bodyHtml = `
+                        <form id="loginForm">
+                            <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="lEmail" class="form-control" required autocomplete="email"></div>
+                            <div class="form-group"><label class="form-label">Password</label><input type="password" id="lPass" class="form-control" required autocomplete="current-password"></div>
+                            <button type="submit" class="btn btn-primary btn-block btn-lg">Sign In</button>
+                            <div style="text-align:center;margin-top:14px;">
+                                <button type="button" id="goForgot" style="font-size:0.84rem;color:var(--emerald-800);font-weight:700;">Forgot password?</button>
+                            </div>
+                        </form>`;
+                } else if (authMode === "register") {
+                    bodyHtml = `
+                        <form id="regForm">
+                            <div class="form-group"><label class="form-label">Full Name *</label><input id="rName" class="form-control" required></div>
+                            <div class="form-group"><label class="form-label">Email Address *</label><input type="email" id="rEmail" class="form-control" required></div>
+                            <div class="form-group"><label class="form-label">Mobile Number</label><input id="rPhone" class="form-control" placeholder="10-digit mobile"></div>
+                            <div class="form-group"><label class="form-label">Password *</label><input type="password" id="rPass" class="form-control" required placeholder="Min 8 chars (letters + numbers)"></div>
+                            <div class="form-group"><label class="form-label">Referral Code (optional)</label><input id="rRef" class="form-control" style="text-transform:uppercase;"></div>
+                            <button type="submit" class="btn btn-gold btn-block btn-lg">Create Account</button>
+                        </form>`;
+                } else if (authMode === "forgot") {
+                    bodyHtml = `
+                        <form id="forgotForm">
+                            <p class="form-hint" style="margin-bottom:14px;">Enter your registered email address to request a password reset link.</p>
+                            <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="fEmail" class="form-control" required></div>
+                            <button type="submit" class="btn btn-primary btn-block">Send Reset Link</button>
+                            <div style="text-align:center;margin-top:14px;"><button type="button" id="goLogin" style="font-size:0.84rem;color:var(--emerald-800);font-weight:700;">← Back to Sign In</button></div>
+                        </form>`;
+                } else {
+                    bodyHtml = `
+                        <form id="resetForm">
+                            <div class="form-group"><label class="form-label">New Password</label><input type="password" id="rsPass" class="form-control" required placeholder="Min 8 chars (letters + numbers)"></div>
+                            <button type="submit" class="btn btn-primary btn-block">Set New Password</button>
+                        </form>`;
+                }
+
+                root.innerHTML = `
+                    <div class="auth-wrap">
+                        <div class="auth-card">
+                            <div class="auth-head">
+                                <img src="/assets/logo-400.webp" alt="FRIENDZ GIFT SHOP">
+                                <h1>${authMode === "register" ? "Create Account" : authMode === "forgot" ? "Forgot Password" : authMode === "reset" ? "Reset Password" : "Welcome Back"}</h1>
+                                <p style="color:#d4e2db;font-size:0.86rem;margin-top:4px;">FRIENDZ Stationery &amp; Gift Shop</p>
+                            </div>
+                            <div class="auth-body">
+                                ${["login", "register"].includes(authMode) ? `
+                                    <div class="auth-tabs">
+                                        <button type="button" class="auth-tab ${authMode === "login" ? "active" : ""}" id="tabLogin">Sign In</button>
+                                        <button type="button" class="auth-tab ${authMode === "register" ? "active" : ""}" id="tabReg">Register</button>
+                                    </div>` : ""}
+                                ${bodyHtml}
+                            </div>
+                        </div>
+                    </div>`;
+
+                document.getElementById("tabLogin")?.addEventListener("click", () => { authMode = "login"; renderAuthView(); });
+                document.getElementById("tabReg")?.addEventListener("click", () => { authMode = "register"; renderAuthView(); });
+                document.getElementById("goForgot")?.addEventListener("click", () => { authMode = "forgot"; renderAuthView(); });
+                document.getElementById("goLogin")?.addEventListener("click", () => { authMode = "login"; renderAuthView(); });
+
+                document.getElementById("loginForm")?.addEventListener("submit", async e => {
+                    e.preventDefault();
+                    try {
+                        const res = await Friendz.api("/api/auth/login", { method: "POST", body: { email: document.getElementById("lEmail").value, password: document.getElementById("lPass").value } });
+                        Friendz.user = res.user;
+                        const guest = Friendz.getGuestCart();
+                        if (guest.items.length) {
+                            await Friendz.api("/api/cart/merge", { method: "POST", body: guest }).catch(() => {});
+                            Friendz.clearGuestCart();
+                        }
+                        Friendz.toast(`Welcome back, ${res.user.name}!`);
+                        if (nextUrl && nextUrl.startsWith("/")) return location.href = nextUrl;
+                        if (res.user.role === "admin" || res.user.role === "staff") return location.href = "/admin/";
+                        await loadDashboard();
+                    } catch (err) { Friendz.toast(err.message, "error"); }
+                });
+
+                document.getElementById("regForm")?.addEventListener("submit", async e => {
+                    e.preventDefault();
+                    try {
+                        const res = await Friendz.api("/api/auth/register", {
+                            method: "POST",
+                            body: {
+                                name: document.getElementById("rName").value,
+                                email: document.getElementById("rEmail").value,
+                                phone: document.getElementById("rPhone").value,
+                                password: document.getElementById("rPass").value,
+                                referralCode: document.getElementById("rRef").value
+                            }
+                        });
+                        Friendz.user = res.user;
+                        const guest = Friendz.getGuestCart();
+                        if (guest.items.length) {
+                            await Friendz.api("/api/cart/merge", { method: "POST", body: guest }).catch(() => {});
+                            Friendz.clearGuestCart();
+                        }
+                        Friendz.toast("Account created!");
+                        if (nextUrl && nextUrl.startsWith("/")) return location.href = nextUrl;
+                        await loadDashboard();
+                    } catch (err) { Friendz.toast(err.message, "error"); }
+                });
+
+                document.getElementById("forgotForm")?.addEventListener("submit", async e => {
+                    e.preventDefault();
+                    try {
+                        const res = await Friendz.api("/api/auth/forgot-password", { method: "POST", body: { email: document.getElementById("fEmail").value } });
+                        Friendz.toast(res.message);
+                    } catch (err) { Friendz.toast(err.message, "error"); }
+                });
+
+                document.getElementById("resetForm")?.addEventListener("submit", async e => {
+                    e.preventDefault();
+                    try {
+                        const res = await Friendz.api("/api/auth/reset-password", { method: "POST", body: { token: resetToken, newPassword: document.getElementById("rsPass").value } });
+                        Friendz.toast(res.message);
+                        authMode = "login"; renderAuthView();
+                    } catch (err) { Friendz.toast(err.message, "error"); }
+                });
+            }
+
+            async function loadDashboard() {
+                addresses = await Friendz.api("/api/auth/addresses").catch(() => []);
+                await Friendz.refreshCart();
+                renderDashboard();
+            }
+
+            function renderDashboard() {
+                const u = Friendz.user;
+                const root = document.getElementById("accountRoot");
+                let mainHtml = "";
+
+                if (acctTab === "profile") {
+                    mainHtml = `
+                        <h2>Profile Details</h2>
+                        <form id="profileForm">
+                            <div class="form-row">
+                                <div class="form-group"><label class="form-label">Full Name</label><input id="pName" class="form-control" value="${Friendz.esc(u.name)}" required></div>
+                                <div class="form-group"><label class="form-label">Mobile Number</label><input id="pPhone" class="form-control" value="${Friendz.esc(u.phone || "")}"></div>
+                            </div>
+                            <div class="form-group"><label class="form-label">Email Address</label><input class="form-control" value="${Friendz.esc(u.email)}" disabled></div>
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </form>
+                        <div style="margin-top:26px;padding:18px;background:var(--gold-100);border:1px solid var(--gold-500);border-radius:12px;">
+                            <strong style="color:var(--emerald-900);">Your Referral Code</strong>
+                            <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:4px;">Share with friends when referring them to FRIENDZ:</p>
+                            <div style="font-size:1.3rem;font-weight:800;letter-spacing:0.1em;color:var(--emerald-900);margin-top:6px;">${Friendz.esc(u.referralCode || "—")}</div>
+                        </div>`;
+                } else if (acctTab === "addresses") {
+                    mainHtml = `
+                        <h2>Saved Addresses</h2>
+                        ${addresses.map(a => `
+                            <div style="border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                                <div>
+                                    <strong>${Friendz.esc(a.label)} ${a.isDefault ? `<span class="badge badge-best">Default</span>` : ""}</strong>
+                                    <div style="font-size:0.88rem;margin-top:4px;">${Friendz.esc(a.fullName)} · ${Friendz.esc(a.phone)}</div>
+                                    <div style="font-size:0.84rem;color:var(--text-muted);">${Friendz.esc(a.line1)}${a.line2 ? `, ${Friendz.esc(a.line2)}` : ""}, ${Friendz.esc(a.city)}, ${Friendz.esc(a.state)} - ${Friendz.esc(a.pincode)}</div>
+                                </div>
+                                <button type="button" class="btn btn-soft btn-sm" data-del-addr="${a._id}" style="color:var(--crimson-600);">Delete</button>
+                            </div>`).join("") || `<p class="form-hint" style="margin-bottom:16px;">No saved addresses yet.</p>`}
+                        <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;">
+                        <h3>Add New Address</h3>
+                        <form id="addrForm">
+                            <div class="form-row">
+                                <div class="form-group"><label class="form-label">Label</label><input id="aLabel" class="form-control" value="Home"></div>
+                                <div class="form-group"><label class="form-label">Full Name *</label><input id="aFull" class="form-control" value="${Friendz.esc(u.name)}" required></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label class="form-label">Phone *</label><input id="aPhone" class="form-control" value="${Friendz.esc(u.phone || "")}" required></div>
+                                <div class="form-group"><label class="form-label">PIN Code *</label><input id="aPin" class="form-control" maxlength="6" required></div>
+                            </div>
+                            <div class="form-group"><label class="form-label">Address Line 1 *</label><input id="aLine1" class="form-control" required></div>
+                            <div class="form-row">
+                                <div class="form-group"><label class="form-label">City *</label><input id="aCity" class="form-control" required></div>
+                                <div class="form-group"><label class="form-label">State *</label><input id="aState" class="form-control" required></div>
+                            </div>
+                            <label class="filter-opt" style="margin-bottom:12px;"><input type="checkbox" id="aDef"> Set as default delivery address</label>
+                            <button type="submit" class="btn btn-primary">Save Address</button>
+                        </form>`;
+                } else if (acctTab === "security") {
+                    mainHtml = `
+                        <h2>Change Password</h2>
+                        <form id="pwForm" style="max-width:420px;">
+                            <div class="form-group"><label class="form-label">Current Password</label><input type="password" id="cpCur" class="form-control" required></div>
+                            <div class="form-group"><label class="form-label">New Password</label><input type="password" id="cpNew" class="form-control" required placeholder="Min 8 chars (letters + numbers)"></div>
+                            <button type="submit" class="btn btn-primary">Update Password</button>
+                        </form>`;
+                }
+
+                root.innerHTML = `
+                    <div class="account-grid">
+                        <aside class="panel-card acct-nav">
+                            <div style="text-align:center;padding-bottom:16px;margin-bottom:14px;border-bottom:1px solid var(--ivory-200);">
+                                <img src="/assets/logo-400.webp" alt="FRIENDZ" style="width:60px;height:60px;object-fit:contain;border-radius:50%;margin:0 auto 10px;border:2px solid var(--gold-500);">
+                                <strong style="display:block;">${Friendz.esc(u.name)}</strong>
+                                <span style="font-size:0.78rem;color:var(--text-muted);">${Friendz.esc(u.email)}</span>
+                            </div>
+                            <button type="button" class="${acctTab === "profile" ? "active" : ""}" data-tab="profile">Profile</button>
+                            <button type="button" class="${acctTab === "addresses" ? "active" : ""}" data-tab="addresses">Saved Addresses</button>
+                            <button type="button" class="${acctTab === "security" ? "active" : ""}" data-tab="security">Change Password</button>
+                            <a href="/orders.html">My Orders</a>
+                            <a href="/wishlist.html">Wishlist</a>
+                            ${["admin", "staff"].includes(u.role) ? `<a href="/admin/" style="color:var(--gold-600);font-weight:800;">Open Admin Dashboard →</a>` : ""}
+                            <button type="button" id="logoutBtn" style="color:var(--crimson-600);margin-top:8px;">Sign Out</button>
+                        </aside>
+                        <section class="panel-card">${mainHtml}</section>
+                    </div>`;
+
+                root.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => { acctTab = b.dataset.tab; renderDashboard(); }));
+                document.getElementById("logoutBtn").addEventListener("click", async () => {
+                    await Friendz.api("/api/auth/logout", { method: "POST" });
+                    Friendz.user = null; Friendz.wishlistIds = new Set();
+                    await Friendz.refreshCart();
+                    Friendz.renderHeaderFooter();
+                    authMode = "login"; renderAuthView();
+                    Friendz.toast("Signed out.");
+                });
+
+                document.getElementById("profileForm")?.addEventListener("submit", async e => {
+                    e.preventDefault();
+                    try {
+                        const res = await Friendz.api("/api/auth/profile", { method: "PUT", body: { name: document.getElementById("pName").value, phone: document.getElementById("pPhone").value } });
+                        Friendz.user = res.user;
+                        Friendz.updateHeaderBadges();
+                        Friendz.toast(res.message);
+                    } catch (err) { Friendz.toast(err.message, "error"); }
+                });
+
+                document.getElementById("addrForm")?.addEventListener("submit", async e => {
+                    e.preventDefault();
+                    try {
+                        await Friendz.api("/api/auth/addresses", {
+                            method: "POST",
+                            body: {
+                                label: document.getElementById("aLabel").value,
+                                fullName: document.getElementById("aFull").value,
+                                phone: document.getElementById("aPhone").value,
+                                pincode: document.getElementById("aPin").value,
+                                line1: document.getElementById("aLine1").value,
+                                city: document.getElementById("aCity").value,
+                                state: document.getElementById("aState").value,
+                                isDefault: document.getElementById("aDef").checked
+                            }
+                        });
+                        Friendz.toast("Address saved!");
+                        await loadDashboard();
+                    } catch (err) { Friendz.toast(err.message, "error"); }
+                });
+
+                root.querySelectorAll("[data-del-addr]").forEach(b => b.addEventListener("click", async () => {
+                    await Friendz.api(`/api/auth/addresses/${b.dataset.delAddr}`, { method: "DELETE" });
+                    Friendz.toast("Address removed.");
+                    await loadDashboard();
+                }));
+
+                document.getElementById("pwForm")?.addEventListener("submit", async e => {
+                    e.preventDefault();
+                    try {
+                        const res = await Friendz.api("/api/auth/change-password", { method: "PUT", body: { currentPassword: document.getElementById("cpCur").value, newPassword: document.getElementById("cpNew").value } });
+                        Friendz.toast(res.message);
+                        e.target.reset();
+                    } catch (err) { Friendz.toast(err.message, "error"); }
+                });
+            }
+
+            document.addEventListener("friendz:ready", () => {
+                if (Friendz.user && !resetToken) loadDashboard();
+                else renderAuthView();
+            });
+        })();
+    </script>
+</body>
+</html>

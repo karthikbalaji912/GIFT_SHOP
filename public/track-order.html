@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Order — FRIENDZ GIFT SHOP</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+    <section class="page-hero-strip"><div class="container"><div class="breadcrumb"><a href="/">Home</a><span>/</span><span>Track Order</span></div><h1>Track Your Order</h1></div></section>
+    <main class="container" style="padding:40px 20px 68px;max-width:760px;">
+        <div class="panel-card">
+            <h2 style="margin-bottom:6px;">Enter Order Details</h2>
+            <p class="form-hint" style="margin-bottom:18px;">Enter your Order ID (e.g., FRZ-20261230-A1B2C3) and the 10-digit mobile number used at checkout.</p>
+            <form id="trackForm" class="form-row" style="align-items:end;">
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Order ID</label><input id="trOrder" class="form-control" placeholder="FRZ-..." required></div>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Mobile Number</label><input id="trPhone" class="form-control" placeholder="10-digit mobile" required></div>
+                <div style="grid-column:1/-1;margin-top:8px;"><button type="submit" class="btn btn-primary btn-lg">Track Status</button></div>
+            </form>
+        </div>
+        <div id="trackResult" style="margin-top:24px;"></div>
+    </main>
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>
+        (function () {
+            const FLOW = ["Order Placed", "Confirmed", "Processing", "Packed", "Shipped", "Out for Delivery", "Delivered"];
+            async function lookup(orderNumber, phone) {
+                const out = document.getElementById("trackResult");
+                out.innerHTML = `<div class="skeleton" style="height:200px;"></div>`;
+                try {
+                    const o = await Friendz.api(`/api/orders/track?orderNumber=${encodeURIComponent(orderNumber)}&phone=${encodeURIComponent(phone)}`);
+                    const idx = FLOW.indexOf(o.status);
+                    const tl = ["Cancelled", "Return Requested", "Refunded"].includes(o.status)
+                        ? `<div style="padding:12px;background:var(--crimson-100);color:var(--crimson-700);border-radius:10px;font-weight:700;">Status: ${Friendz.esc(o.status)}</div>`
+                        : `<div class="order-timeline">${FLOW.map((st, i) => `<div class="tl-step ${i <= idx ? "done" : ""} ${i === idx ? "current" : ""}"><span class="tl-dot"></span><div><strong>${st}</strong></div></div>`).join("")}</div>`;
+
+                    out.innerHTML = `
+                        <div class="panel-card">
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+                                <div><h3 style="margin:0;">${Friendz.esc(o.orderNumber)}</h3><span class="form-hint">${new Date(o.createdAt).toLocaleString("en-IN")} · ${Friendz.esc(o.paymentMethod)} (${Friendz.esc(o.paymentStatus.toUpperCase())})</span></div>
+                                <span class="badge badge-best">${Friendz.esc(o.status)}</span>
+                            </div>
+                            ${tl}
+                            <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                                <strong style="font-size:1.15rem;color:var(--emerald-900);">Total: ${Friendz.inr(o.grandTotal)}</strong>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                    <a href="${Friendz.esc(Friendz.waLink(`Hello FRIENDZ GIFT SHOP! I have a question about Order ${o.orderNumber} (Status: ${o.status}).`))}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">Ask on WhatsApp</a>
+                                    <a href="/api/orders/${encodeURIComponent(o.orderNumber)}/invoice?phone=${encodeURIComponent(phone)}" target="_blank" class="btn btn-gold btn-sm">Download PDF Invoice</a>
+                                </div>
+                            </div>
+                        </div>`;
+                } catch (err) {
+                    out.innerHTML = `<div class="empty-state"><p style="color:var(--crimson-600);margin:0;">${Friendz.esc(err.message)}</p></div>`;
+                }
+            }
+
+            document.getElementById("trackForm").addEventListener("submit", e => {
+                e.preventDefault();
+                lookup(document.getElementById("trOrder").value.trim(), document.getElementById("trPhone").value.trim());
+            });
+
+            document.addEventListener("friendz:ready", () => {
+                const p = new URLSearchParams(location.search);
+                if (p.get("order") && p.get("phone")) {
+                    document.getElementById("trOrder").value = p.get("order");
+                    document.getElementById("trPhone").value = p.get("phone");
+                    lookup(p.get("order"), p.get("phone"));
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

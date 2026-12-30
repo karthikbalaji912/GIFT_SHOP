@@ -1,0 +1,100 @@
+/* =====================================================================
+   FRIENDZ GIFT SHOP — COMPLETE RESPONSIVE MATRIX
+   Tested across 1440, 1280, 1024, 768, 430, 390, 375, and 360px
+   ===================================================================== */
+
+@media (max-width: 1140px) {
+    .header-center-nav { gap: 16px; }
+    .collections-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gf-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gf-controls .btn { grid-column: 1 / -1; }
+}
+
+@media (max-width: 1024px) {
+    :root { --section-py: 68px; }
+    .header-center-nav { display: none; }
+    .mobile-menu-btn { display: inline-flex; }
+    .products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .trust-strip-grid, .why-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .signature-grid, .editorial-row, .reviews-grid { grid-template-columns: 1fr; }
+    .editorial-item:nth-child(2) { margin-top: 0; }
+    .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+    .hero-inner {
+        grid-template-columns: 1fr;
+        gap: 38px;
+        padding: 44px 20px 64px;
+        min-height: auto;
+    }
+    .hero-seal-badge { width: 88px; height: 88px; bottom: -18px; left: -10px; }
+    .hero-float-note { top: -12px; right: -4px; }
+    .story-grid, .campaign-banner, .contact-showcase, .pdp-grid, .two-col-layout, .account-grid {
+        grid-template-columns: 1fr;
+        gap: 30px;
+    }
+    #whatsapp-concierge .futuristic-panel {
+        grid-template-columns: 1fr !important;
+        padding: 32px 22px !important;
+        text-align: center;
+    }
+    #whatsapp-concierge .futuristic-panel > div > div { justify-content: center; }
+    .story-media::before { display: none; }
+    .shop-layout { grid-template-columns: 1fr; }
+    .filters-panel { display: none; position: static; }
+    .filters-panel.open { display: block; margin-bottom: 18px; }
+    .filter-toggle-mobile { display: inline-flex; }
+    .sticky-mobile-buy { display: flex; }
+    body:has(.sticky-mobile-buy) .whatsapp-fab { bottom: 82px; right: 14px; }
+    body:has(.sticky-mobile-buy) .back-to-top { bottom: 148px; right: 18px; }
+    .qv-grid { grid-template-columns: 1fr; padding: 20px; }
+    .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+    :root { --section-py: 52px; --header-h: 66px; }
+    .container { padding: 0 16px; }
+    .hero-inner { padding: 34px 16px 54px; }
+    .hero-seal-badge { width: 72px; height: 72px; bottom: -14px; left: 8px; }
+    .hero-float-note { display: none; }
+    .hero-ctas .btn { width: 100%; }
+    .brand-logo-img { width: 40px; height: 40px; }
+    .brand-wordmark strong { font-size: 1.04rem; letter-spacing: 0.06em; }
+    .brand-wordmark span { font-size: 0.56rem; letter-spacing: 0.16em; }
+    .header-inner { gap: 8px; }
+    .icon-action { min-width: 34px; height: 36px; padding: 0 6px; }
+    .trust-strip-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .trust-pill { justify-content: flex-start; font-size: 0.78rem; gap: 8px; }
+    .collections-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .collection-card-body { padding: 12px; }
+    .collection-card h3 { font-size: 0.96rem; }
+    .collection-card p { font-size: 0.76rem; }
+    .why-grid { grid-template-columns: 1fr; }
+    .gf-controls { grid-template-columns: 1fr; }
+    .gift-finder-shell, .contact-showcase, .newsletter-box, .campaign-copy { padding: 24px 18px; }
+    .newsletter-form { flex-direction: column; width: 100%; }
+    .form-row { grid-template-columns: 1fr; }
+    .footer-grid { grid-template-columns: 1fr; gap: 28px; }
+    .pc-body { padding: 11px 11px 13px; }
+    .pc-title { font-size: 0.92rem; }
+    .pc-qty { display: none; }
+    .cart-table-item { grid-template-columns: 68px minmax(0, 1fr); }
+    .cart-table-item img { width: 68px; height: 68px; }
+    .cart-table-item .cart-line-right { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+    .back-to-top { right: 16px; bottom: 146px; width: 38px; height: 38px; }
+    .whatsapp-fab { right: 14px; bottom: 78px; width: 50px; height: 50px; }
+    .whatsapp-fab::before { display: none; }
+}
+
+@media (max-width: 430px) {
+    .btn { max-width: 100%; white-space: normal; text-align: center; line-height: 1.3; }
+    .hero-ctas .btn, #homeContactActions .btn, #whatsapp-concierge .btn { width: 100%; }
+}
+@media (max-width: 390px) {
+    .brand-wordmark strong { font-size: 0.96rem; }
+    .products-grid { gap: 10px; }
+    .pc-add-btn { font-size: 0.72rem; padding: 8px 8px; }
+    .hero h1 { font-size: 2rem; }
+    .trust-strip-grid { grid-template-columns: 1fr; }
+}

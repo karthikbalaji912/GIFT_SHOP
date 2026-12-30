@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Details — FRIENDZ GIFT SHOP</title>
+    <meta name="description" content="View specifications, live stock availability, pricing, delivery estimate, and customer reviews at FRIENDZ GIFT SHOP.">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container" style="padding-top:20px;">
+        <div class="breadcrumb" style="color:var(--text-muted);" id="pdpBreadcrumb">
+            <a href="/">Home</a><span>/</span><a href="/shop.html">Shop</a><span>/</span><span>Product</span>
+        </div>
+        <div id="pdpRoot">
+            <div class="pdp-grid">
+                <div class="skeleton" style="aspect-ratio:1/1;border-radius:20px;"></div>
+                <div>
+                    <div class="skeleton" style="height:24px;width:40%;margin-bottom:14px;"></div>
+                    <div class="skeleton" style="height:44px;width:85%;margin-bottom:18px;"></div>
+                    <div class="skeleton" style="height:120px;width:100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <section id="fbtSection" style="display:none;padding:20px 0 40px;">
+            <div class="section-head"><div><span class="section-eyebrow">Smart pairing</span><h2 class="section-title">Frequently Bought Together</h2></div></div>
+            <div class="products-grid" id="fbtGrid"></div>
+        </section>
+
+        <section id="reviewsSection" style="padding:20px 0 44px;display:none;">
+            <div class="section-head"><div><span class="section-eyebrow">Verified feedback</span><h2 class="section-title">Customer Reviews</h2></div></div>
+            <div class="two-col-layout" style="padding-top:0;">
+                <div id="reviewsList"></div>
+                <div class="panel-card">
+                    <h3>Write a Review</h3>
+                    <form id="reviewForm">
+                        <div class="form-group">
+                            <label class="form-label">Rating</label>
+                            <select id="revRating" class="form-control" required>
+                                <option value="5">★★★★★ — Excellent</option>
+                                <option value="4">★★★★☆ — Very Good</option>
+                                <option value="3">★★★☆☆ — Good</option>
+                                <option value="2">★★☆☆☆ — Fair</option>
+                                <option value="1">★☆☆☆☆ — Needs Improvement</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Review Title</label>
+                            <input type="text" id="revTitle" class="form-control" placeholder="Short headline">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Your Review</label>
+                            <textarea id="revComment" class="form-control" rows="4" required placeholder="Share your experience with this product…"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">Submit Review</button>
+                        <p class="form-hint" style="margin-top:8px;">Sign in required. Reviews appear once approved by our team.</p>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <section id="relatedSection" style="display:none;padding:20px 0 48px;">
+            <div class="section-head"><div><span class="section-eyebrow">More like this</span><h2 class="section-title">Related Products</h2></div></div>
+            <div class="products-grid" id="relatedGrid"></div>
+        </section>
+
+        <section id="recentSection" style="display:none;padding:20px 0 56px;">
+            <div class="section-head"><div><span class="section-eyebrow">Continue browsing</span><h2 class="section-title">Recently Viewed</h2></div></div>
+            <div class="products-grid" id="recentGrid"></div>
+        </section>
+    </main>
+
+    <div class="sticky-mobile-buy" id="stickyMobileBuy"></div>
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>
+        (function () {
+            const params = new URLSearchParams(location.search);
+            const pathMatch = location.pathname.match(/^\/product\/([^/]+)$/);
+            const slugOrSku = params.get("slug") || params.get("sku") || (pathMatch ? decodeURIComponent(pathMatch[1]) : "");
+            let currentProduct = null;
+            let selectedVariant = null;
+            let qty = 1;
+
+            function getActivePricing() {
+                if (selectedVariant) {
+                    return {
+                        price: selectedVariant.price,
+                        mrp: Math.max(selectedVariant.price, selectedVariant.mrp || selectedVariant.price),
+                        stock: selectedVariant.quantity || 0,
+                        sku: selectedVariant.sku,
+                        img: selectedVariant.img || (currentProduct.images && currentProduct.images[0]) || currentProduct.img
+                    };
+                }
+                return {
+                    price: currentProduct.price,
+                    mrp: Math.max(currentProduct.price, currentProduct.mrp || currentProduct.price),
+                    stock: currentProduct.quantity || 0,
+                    sku: currentProduct.sku,
+                    img: (currentProduct.images && currentProduct.images[0]) || currentProduct.img
+                };
+            }
+
+            function renderPricingState() {
+                const info = getActivePricing();
+                const disc = info.mrp > info.price ? Math.round(((info.mrp - info.price) / info.mrp) * 100) : 0;
+                document.getElementById("pdpPrice").textContent = Friendz.inr(info.price);
+                document.getElementById("pdpMrp").textContent = info.mrp > info.price ? Friendz.inr(info.mrp) : "";
+                document.getElementById("pdpDisc").textContent = disc > 0 ? `${disc}% OFF` : "";
+                document.getElementById("pdpDisc").style.display = disc > 0 ? "inline-flex" : "none";
+                document.getElementById("pdpSku").textContent = info.sku;
+
+                const sb = document.getElementById("pdpStockBadge");
+                const addBtn = document.getElementById("pdpAddBtn");
+                const buyBtn = document.getElementById("pdpBuyNowBtn");
+                if (info.stock <= 0) {
+                    sb.className = "badge badge-stock-out"; sb.textContent = "Out of Stock";
+                    addBtn.disabled = true; buyBtn.disabled = true; addBtn.textContent = "Out of Stock";
+                } else if (info.stock <= (currentProduct.reorder_threshold || 5)) {
+                    sb.className = "badge badge-stock-low"; sb.textContent = `Hurry — Only ${info.stock} left`;
+                    addBtn.disabled = false; buyBtn.disabled = false; addBtn.textContent = "Add to Cart";
+                } else {
+                    sb.className = "badge badge-stock-ok"; sb.textContent = `In Stock (${info.stock} available)`;
+                    addBtn.disabled = false; buyBtn.disabled = false; addBtn.textContent = "Add to Cart";
+                }
+
+                if (info.img) {
+                    document.getElementById("pdpMainImg").src = Friendz.imgSrc(info.img);
+                }
+
+                document.getElementById("stickyMobileBuy").innerHTML = `
+                    <div><strong style="font-size:1.15rem;color:var(--emerald-900);">${Friendz.inr(info.price)}</strong><div style="font-size:0.74rem;color:${info.stock > 0 ? "var(--success)" : "var(--crimson-600)"};">${info.stock > 0 ? "In stock" : "Out of stock"}</div></div>
+                    <button type="button" class="btn btn-primary btn-sm" id="stickyAddBtn" ${info.stock <= 0 ? "disabled" : ""}>Add to Cart</button>
+                `;
+                document.getElementById("stickyAddBtn")?.addEventListener("click", () => {
+                    Friendz.addToCart(currentProduct.sku, qty, selectedVariant?.sku || "");
+                });
+            }
+
+            async function load() {
+                if (!slugOrSku) {
+                    document.getElementById("pdpRoot").innerHTML = `<div class="empty-state"><h3>Product not specified</h3><a href="/shop.html" class="btn btn-primary btn-sm">Browse Catalog</a></div>`;
+                    return;
+                }
+                try {
+                    const data = await Friendz.api(`/api/catalog/products/${encodeURIComponent(slugOrSku)}`);
+                    const p = data.product;
+                    currentProduct = p;
+                    selectedVariant = (p.variants && p.variants.length > 0) ? p.variants[0] : null;
+
+                    Friendz.trackRecentlyViewed(p);
+                    document.title = `${p.name} — FRIENDZ GIFT SHOP`;
+                    document.getElementById("pdpBreadcrumb").innerHTML = `
+                        <a href="/">Home</a><span>/</span>
+                        <a href="/shop.html?category=${encodeURIComponent(p.categorySlug)}">${Friendz.esc(p.categoryName)}</a><span>/</span>
+                        <span>${Friendz.esc(p.name)}</span>
+                    `;
+
+                    // JSON-LD structured data for SEO
+                    const ld = document.createElement("script");
+                    ld.type = "application/ld+json";
+                    ld.textContent = JSON.stringify({
+                        "@context": "https://schema.org",
+                        "@type": "Product",
+                        name: p.name,
+                        sku: p.sku,
+                        brand: { "@type": "Brand", name: p.brandName || "FRIENDZ" },
+                        description: p.description || p.name,
+                        offers: {
+                            "@type": "Offer",
+                            priceCurrency: "INR",
+                            price: p.price,
+                            availability: p.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
+                        }
+                    });
+                    document.head.appendChild(ld);
+
+                    const imgs = (p.images && p.images.length > 0) ? p.images : [p.img || ""];
+                    const wishActive = Friendz.wishlistIds.has(String(p._id));
+
+                    document.getElementById("pdpRoot").innerHTML = `
+                        <div class="pdp-grid">
+                            <div>
+                                <div class="pdp-gallery-main" id="pdpZoomBox">
+                                    <img id="pdpMainImg" src="${Friendz.esc(Friendz.imgSrc(imgs[0]))}" alt="${Friendz.esc(p.name)}">
+                                </div>
+                                ${imgs.length > 1 ? `<div class="pdp-thumbs">${imgs.map((u, idx) => `<button type="button" class="pdp-thumb ${idx === 0 ? "active" : ""}" data-thumb="${Friendz.esc(u)}"><img src="${Friendz.esc(Friendz.imgSrc(u))}" alt="View ${idx + 1}"></button>`).join("")}</div>` : ""}
+                            </div>
+                            <div>
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <span style="font-size:0.78rem;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold-600);">${Friendz.esc(p.brandName || "FRIENDZ")}</span>
+                                    <span style="color:var(--border-strong);">•</span>
+                                    <a href="/shop.html?category=${encodeURIComponent(p.categorySlug)}" style="font-size:0.82rem;font-weight:600;color:var(--emerald-800);">${Friendz.esc(p.categoryName)}</a>
+                                    ${p.isBestseller ? `<span class="badge badge-best">Bestseller</span>` : ""}
+                                </div>
+                                <h1 class="pdp-title">${Friendz.esc(p.name)}</h1>
+                                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                                    <span id="pdpStockBadge" class="badge badge-stock-ok">In Stock</span>
+                                    ${p.ratingCount > 0 ? `<span style="color:var(--gold-500);font-weight:700;">${"★".repeat(Math.round(p.ratingAvg))}</span><span style="font-size:0.84rem;color:var(--text-muted);">${p.ratingAvg} (${p.ratingCount} reviews)</span>` : ""}
+                                    <span style="font-size:0.78rem;color:var(--text-muted);">SKU: <strong id="pdpSku">${Friendz.esc(p.sku)}</strong></span>
+                                </div>
+
+                                <div class="pdp-price-box">
+                                    <span class="pdp-price" id="pdpPrice">${Friendz.inr(p.price)}</span>
+                                    <span class="pdp-mrp" id="pdpMrp"></span>
+                                    <span class="badge badge-sale" id="pdpDisc" style="display:none;"></span>
+                                    <span style="font-size:0.78rem;color:var(--text-muted);width:100%;">Inclusive of applicable store pricing · Live inventory synced</span>
+                                </div>
+
+                                <p style="color:var(--text-secondary);line-height:1.7;margin-bottom:16px;">${Friendz.esc(p.description || "")}</p>
+
+                                ${p.variants && p.variants.length > 0 ? `
+                                    <div style="margin:16px 0;">
+                                        <span class="form-label">Select Option</span>
+                                        <div class="variant-chips">
+                                            ${p.variants.map((v, idx) => `<button type="button" class="variant-chip ${idx === 0 ? "active" : ""}" data-vidx="${idx}">${Friendz.esc(v.label)} — ${Friendz.inr(v.price)}</button>`).join("")}
+                                        </div>
+                                    </div>
+                                ` : ""}
+
+                                <div class="pdp-cta-row">
+                                    <div class="pc-qty" style="height:46px;padding:0 4px;">
+                                        <button type="button" id="pdpDec" style="width:36px;height:44px;">−</button>
+                                        <span id="pdpQtyVal" style="min-width:30px;font-size:1rem;">1</span>
+                                        <button type="button" id="pdpInc" style="width:36px;height:44px;">+</button>
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-lg" id="pdpAddBtn" style="flex:1;min-width:160px;">Add to Cart</button>
+                                    <button type="button" class="btn btn-gold btn-lg" id="pdpBuyNowBtn">Buy Now</button>
+                                    <button type="button" class="btn btn-outline btn-lg ${wishActive ? "active" : ""}" id="pdpWishBtn" title="Add to Wishlist" aria-label="Add to Wishlist">${wishActive ? "♥" : "♡"}</button>
+                                </div>
+
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;margin:-8px 0 18px;">
+                                    ${Friendz.waCfg().productOrderEnabled !== false ? `<button type="button" class="btn btn-whatsapp" id="pdpWaOrderBtn" style="flex:1;min-width:190px;">${Friendz.esc(Friendz.waCfg().ctaTexts?.productOrder || "Order via WhatsApp")}</button>` : ""}
+                                    ${Friendz.waCfg().productAskEnabled !== false ? `<button type="button" class="btn btn-whatsapp-outline" id="pdpWaAskBtn">${Friendz.esc(Friendz.waCfg().ctaTexts?.productAsk || "Ask About This Product")}</button>` : ""}
+                                    ${Friendz.waCfg().shareEnabled !== false ? `<button type="button" class="btn btn-soft btn-sm" id="pdpWaShareBtn">Share on WhatsApp</button>` : ""}
+                                </div>
+
+                                <div class="pincode-box">
+                                    <strong style="font-size:0.86rem;color:var(--emerald-900);">Check Delivery Availability</strong>
+                                    <form class="pincode-form" id="pinForm">
+                                        <input type="text" id="pinInput" class="form-control" maxlength="6" placeholder="Enter 6-digit PIN code" pattern="[0-9]{6}" required style="max-width:220px;padding:9px 12px;">
+                                        <button type="submit" class="btn btn-outline btn-sm">Check</button>
+                                    </form>
+                                    <div id="pinResult" style="font-size:0.82rem;margin-top:8px;color:var(--text-muted);"></div>
+                                </div>
+
+                                ${!p.inStock ? `
+                                <div class="pincode-box" style="margin-top:12px;border-color:var(--gold-500);background:var(--gold-50);">
+                                    <strong style="font-size:0.86rem;color:var(--emerald-900);">Notify Me When Back in Stock</strong>
+                                    <form class="pincode-form" id="bisForm" style="flex-wrap:wrap;">
+                                        <input type="email" id="bisEmail" class="form-control" placeholder="Your email address" required style="flex:1;min-width:180px;padding:9px 12px;">
+                                        <button type="submit" class="btn btn-gold btn-sm">Notify Me</button>
+                                    </form>
+                                </div>` : ""}
+
+                                <div style="margin-top:24px;">
+                                    <h3 style="font-size:1rem;margin-bottom:8px;">Specifications</h3>
+                                    <table class="spec-table">
+                                        <tr><td>Brand</td><td>${Friendz.esc(p.brandName || "FRIENDZ")}</td></tr>
+                                        <tr><td>Category</td><td>${Friendz.esc(p.categoryName)}</td></tr>
+                                        <tr><td>SKU</td><td>${Friendz.esc(p.sku)}</td></tr>
+                                        ${(p.specifications || []).map(s => `<tr><td>${Friendz.esc(s.key)}</td><td>${Friendz.esc(s.value)}</td></tr>`).join("")}
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+
+                    renderPricingState();
+
+                    // Image hover zoom
+                    const zBox = document.getElementById("pdpZoomBox");
+                    const mImg = document.getElementById("pdpMainImg");
+                    zBox?.addEventListener("mousemove", e => {
+                        const r = zBox.getBoundingClientRect();
+                        const x = ((e.clientX - r.left) / r.width) * 100;
+                        const y = ((e.clientY - r.top) / r.height) * 100;
+                        mImg.style.transformOrigin = `${x}% ${y}%`;
+                        mImg.style.transform = "scale(1.65)";
+                    });
+                    zBox?.addEventListener("mouseleave", () => { mImg.style.transform = "scale(1)"; });
+
+                    document.querySelectorAll("[data-thumb]").forEach(btn => btn.addEventListener("click", () => {
+                        document.querySelectorAll("[data-thumb]").forEach(b => b.classList.remove("active"));
+                        btn.classList.add("active");
+                        mImg.src = Friendz.imgSrc(btn.dataset.thumb);
+                    }));
+
+                    document.querySelectorAll("[data-vidx]").forEach(btn => btn.addEventListener("click", () => {
+                        document.querySelectorAll("[data-vidx]").forEach(b => b.classList.remove("active"));
+                        btn.classList.add("active");
+                        selectedVariant = p.variants[Number(btn.dataset.vidx)];
+                        renderPricingState();
+                    }));
+
+                    document.getElementById("pdpDec").addEventListener("click", () => { qty = Math.max(1, qty - 1); document.getElementById("pdpQtyVal").textContent = qty; });
+                    document.getElementById("pdpInc").addEventListener("click", () => { qty = Math.min(getActivePricing().stock || 1, qty + 1); document.getElementById("pdpQtyVal").textContent = qty; });
+                    document.getElementById("pdpAddBtn").addEventListener("click", () => Friendz.addToCart(p.sku, qty, selectedVariant?.sku || ""));
+                    document.getElementById("pdpBuyNowBtn").addEventListener("click", async () => {
+                        const ok = await Friendz.addToCart(p.sku, qty, selectedVariant?.sku || "", false);
+                        if (ok) window.location.href = "/checkout.html";
+                    });
+                    document.getElementById("pdpWishBtn").addEventListener("click", e => Friendz.toggleWishlist(p._id, e.currentTarget));
+                    document.getElementById("pdpWaOrderBtn")?.addEventListener("click", () => {
+                        Friendz.logAndOpenWa({
+                            enquiryType: "product", sku: selectedVariant?.sku || p.sku, productName: p.name, quantity: qty,
+                            message: Friendz.buildProductWaMessage(p, qty, selectedVariant, "order")
+                        });
+                    });
+                    document.getElementById("pdpWaAskBtn")?.addEventListener("click", () => {
+                        Friendz.logAndOpenWa({
+                            enquiryType: "product", sku: selectedVariant?.sku || p.sku, productName: p.name, quantity: qty,
+                            message: Friendz.buildProductWaMessage(p, qty, selectedVariant, "ask")
+                        });
+                    });
+                    document.getElementById("pdpWaShareBtn")?.addEventListener("click", () => {
+                        const shareTxt = `Check out ${p.name} (${Friendz.inr(getActivePricing().price)}) at FRIENDZ GIFT SHOP:\n${location.origin}/product.html?slug=${encodeURIComponent(p.slug || p.sku)}`;
+                        window.open(`https://wa.me/?text=${encodeURIComponent(shareTxt)}`, "_blank", "noopener,noreferrer");
+                    });
+
+                    document.getElementById("pinForm").addEventListener("submit", async e => {
+                        e.preventDefault();
+                        const pin = document.getElementById("pinInput").value.trim();
+                        const out = document.getElementById("pinResult");
+                        try {
+                            const r = await Friendz.api(`/api/catalog/pincode-check?pincode=${encodeURIComponent(pin)}`);
+                            out.style.color = r.serviceable ? "var(--success)" : "var(--crimson-600)";
+                            out.textContent = r.message + (r.serviceable && r.codAvailable ? " COD available." : "");
+                        } catch (err) {
+                            out.style.color = "var(--crimson-600)";
+                            out.textContent = err.message;
+                        }
+                    });
+
+                    document.getElementById("bisForm")?.addEventListener("submit", async e => {
+                        e.preventDefault();
+                        try {
+                            const res = await Friendz.api("/api/brand/back-in-stock", {
+                                method: "POST",
+                                body: { sku: p.sku, email: document.getElementById("bisEmail").value.trim() }
+                            });
+                            Friendz.toast(res.message);
+                            e.target.reset();
+                        } catch (err) { Friendz.toast(err.message, "error"); }
+                    });
+
+                    // Reviews
+                    document.getElementById("reviewsSection").style.display = "block";
+                    const revList = document.getElementById("reviewsList");
+                    if (data.reviews?.length) {
+                        revList.innerHTML = data.reviews.map(r => `
+                            <div class="panel-card" style="margin-bottom:14px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                                    <strong>${Friendz.esc(r.authorName)} ${r.isVerifiedPurchase ? `<span class="badge badge-stock-ok">Verified</span>` : ""}</strong>
+                                    <span class="pc-stars">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
+                                </div>
+                                ${r.title ? `<h4 style="margin-top:8px;font-size:0.96rem;">${Friendz.esc(r.title)}</h4>` : ""}
+                                <p style="color:var(--text-secondary);margin-top:6px;font-size:0.9rem;">${Friendz.esc(r.comment)}</p>
+                                ${r.adminReply ? `<div style="margin-top:10px;padding:10px 12px;background:var(--emerald-50);border-left:3px solid var(--emerald-800);font-size:0.84rem;"><strong>FRIENDZ Reply:</strong> ${Friendz.esc(r.adminReply)}</div>` : ""}
+                            </div>
+                        `).join("");
+                    } else {
+                        revList.innerHTML = `<div class="empty-state"><p>No reviews yet. Be the first to review ${Friendz.esc(p.name)}!</p></div>`;
+                    }
+
+                    document.getElementById("reviewForm").addEventListener("submit", async e => {
+                        e.preventDefault();
+                        if (!Friendz.user) {
+                            Friendz.toast("Please sign in to submit a review.", "warning");
+                            return;
+                        }
+                        try {
+                            const res = await Friendz.api(`/api/catalog/products/${p._id}/reviews`, {
+                                method: "POST",
+                                body: {
+                                    rating: Number(document.getElementById("revRating").value),
+                                    title: document.getElementById("revTitle").value.trim(),
+                                    comment: document.getElementById("revComment").value.trim()
+                                }
+                            });
+                            Friendz.toast(res.message);
+                            e.target.reset();
+                        } catch (err) {
+                            Friendz.toast(err.message, "error");
+                        }
+                    });
+
+                    // Frequently Bought Together & Related
+                    if (data.frequentlyBoughtTogether?.length) {
+                        document.getElementById("fbtSection").style.display = "block";
+                        const fg = document.getElementById("fbtGrid");
+                        fg.innerHTML = data.frequentlyBoughtTogether.map(x => Friendz.productCardHtml({ ...x, inStock: x.quantity > 0 })).join("");
+                        Friendz.bindProductCards(fg);
+                    }
+                    if (data.related?.length) {
+                        document.getElementById("relatedSection").style.display = "block";
+                        const rg = document.getElementById("relatedGrid");
+                        rg.innerHTML = data.related.map(x => Friendz.productCardHtml(x)).join("");
+                        Friendz.bindProductCards(rg);
+                    }
+                    const recent = Friendz.getRecentlyViewed().filter(x => x.sku !== p.sku).slice(0, 4);
+                    if (recent.length > 0) {
+                        document.getElementById("recentSection").style.display = "block";
+                        const rcg = document.getElementById("recentGrid");
+                        rcg.innerHTML = recent.map(x => Friendz.productCardHtml({ ...x, _id: x.sku, inStock: true, images: [x.img] })).join("");
+                        Friendz.bindProductCards(rcg);
+                    }
+                } catch (err) {
+                    document.getElementById("pdpRoot").innerHTML = `<div class="empty-state"><h3>Product not found</h3><p>${Friendz.esc(err.message)}</p><a href="/shop.html" class="btn btn-primary btn-sm">Browse Catalog</a></div>`;
+                }
+            }
+
+            document.addEventListener("friendz:ready", load);
+        })();
+    </script>
+</body>
+</html>

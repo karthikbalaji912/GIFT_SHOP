@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop All Products — FRIENDZ GIFT SHOP</title>
+    <meta name="description" content="Browse pens, notebooks, school supplies, office essentials, art & craft, gifts, toys, and accessories at FRIENDZ GIFT SHOP.">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <section class="page-hero-strip">
+        <div class="container">
+            <div class="breadcrumb"><a href="/">Home</a><span>/</span><span id="crumbCurrent">Shop</span></div>
+            <h1 id="catalogHeading">All Products</h1>
+            <p id="catalogDesc" style="color:#d4e2db;margin-top:6px;max-width:640px;">Explore our full live inventory of stationery, art materials, gifts, and everyday essentials.</p>
+        </div>
+    </section>
+
+    <main class="container">
+        <div class="shop-layout">
+            <!-- Filters Sidebar -->
+            <aside class="filters-panel" id="filtersPanel" aria-label="Product filters">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                    <h3 style="font-size:1rem;">Filters</h3>
+                    <button type="button" id="clearFiltersBtn" style="font-size:0.78rem;font-weight:700;color:var(--crimson-600);">Reset All</button>
+                </div>
+                <div class="filter-block">
+                    <h4>Category</h4>
+                    <div id="filterCategories" style="max-height:240px;overflow-y:auto;"></div>
+                </div>
+                <div class="filter-block">
+                    <h4>Brand</h4>
+                    <div id="filterBrands" style="max-height:170px;overflow-y:auto;"></div>
+                </div>
+                <div class="filter-block">
+                    <h4>Price Range (₹)</h4>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                        <input type="number" id="filterMinPrice" class="form-control" placeholder="Min" min="0" style="padding:8px 10px;">
+                        <input type="number" id="filterMaxPrice" class="form-control" placeholder="Max" min="0" style="padding:8px 10px;">
+                    </div>
+                    <button type="button" id="applyPriceBtn" class="btn btn-soft btn-sm btn-block" style="margin-top:8px;">Apply Price</button>
+                </div>
+                <div class="filter-block">
+                    <h4>Availability &amp; Highlights</h4>
+                    <label class="filter-opt"><input type="checkbox" id="filterInStock"> In Stock Only</label>
+                    <label class="filter-opt"><input type="checkbox" id="filterBestseller"> Bestsellers</label>
+                    <label class="filter-opt"><input type="checkbox" id="filterNewArrival"> New Arrivals</label>
+                    <label class="filter-opt"><input type="checkbox" id="filterOnSale"> On Discount</label>
+                </div>
+                <div class="filter-block">
+                    <h4>Minimum Rating</h4>
+                    <select id="filterRating" class="form-control" style="padding:8px 10px;">
+                        <option value="">Any rating</option>
+                        <option value="4">4★ &amp; above</option>
+                        <option value="3">3★ &amp; above</option>
+                    </select>
+                </div>
+            </aside>
+
+            <!-- Results -->
+            <section>
+                <div class="shop-toolbar">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-soft btn-sm filter-toggle-mobile" id="toggleFiltersMobile">Filters</button>
+                        <span id="resultsSummary" style="font-size:0.88rem;font-weight:600;color:var(--text-secondary);">Loading products…</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <label for="sortSelect" style="font-size:0.82rem;font-weight:700;color:var(--text-muted);">Sort:</label>
+                        <select id="sortSelect" class="form-control" style="width:auto;padding:8px 12px;">
+                            <option value="recommended">Recommended</option>
+                            <option value="price_asc">Price: Low to High</option>
+                            <option value="price_desc">Price: High to Low</option>
+                            <option value="newest">Newest</option>
+                            <option value="bestselling">Bestselling</option>
+                            <option value="rating">Highest Rated</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="catalogGrid" class="products-grid"></div>
+                <div id="paginationWrap" class="pagination"></div>
+            </section>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+    <script src="/js/core.js"></script>
+    <script>
+        (function () {
+            const params = new URLSearchParams(location.search);
+            const state = {
+                q: params.get("q") || "",
+                collection: params.get("collection") || "",
+                category: params.get("category") || "",
+                brand: params.get("brand") || "",
+                minPrice: params.get("minPrice") || "",
+                maxPrice: params.get("maxPrice") || "",
+                inStock: params.get("inStock") === "true",
+                bestseller: params.get("bestseller") === "true",
+                featured: params.get("featured") === "true",
+                newArrival: params.get("newArrival") === "true",
+                onSale: params.get("onSale") === "true",
+                minRating: params.get("minRating") || "",
+                sort: params.get("sort") || "recommended",
+                page: Number(params.get("page") || 1)
+            };
+
+            let allCats = [];
+
+            function syncUrl() {
+                const p = new URLSearchParams();
+                if (state.q) p.set("q", state.q);
+                if (state.collection) p.set("collection", state.collection);
+                if (state.category) p.set("category", state.category);
+                if (state.brand) p.set("brand", state.brand);
+                if (state.minPrice) p.set("minPrice", state.minPrice);
+                if (state.maxPrice) p.set("maxPrice", state.maxPrice);
+                if (state.inStock) p.set("inStock", "true");
+                if (state.bestseller) p.set("bestseller", "true");
+                if (state.featured) p.set("featured", "true");
+                if (state.newArrival) p.set("newArrival", "true");
+                if (state.onSale) p.set("onSale", "true");
+                if (state.minRating) p.set("minRating", state.minRating);
+                if (state.sort && state.sort !== "recommended") p.set("sort", state.sort);
+                if (state.page > 1) p.set("page", String(state.page));
+                history.replaceState({}, "", `/shop.html${p.toString() ? "?" + p.toString() : ""}`);
+            }
+
+            async function loadFacets() {
+                const [cats, brands] = await Promise.all([
+                    Friendz.api("/api/catalog/categories"),
+                    Friendz.api("/api/catalog/brands")
+                ]);
+                allCats = cats;
+                document.getElementById("filterCategories").innerHTML =
+                    `<label class="filter-opt"><input type="radio" name="cat" value="" ${!state.category ? "checked" : ""}> All Categories</label>` +
+                    cats.map(c => `<label class="filter-opt"><input type="radio" name="cat" value="${Friendz.esc(c.slug)}" ${state.category === c.slug ? "checked" : ""}> ${Friendz.esc(c.name)} <span style="margin-left:auto;font-size:0.75rem;color:var(--text-muted);">${c.productCount}</span></label>`).join("");
+
+                document.getElementById("filterBrands").innerHTML =
+                    `<label class="filter-opt"><input type="radio" name="brand" value="" ${!state.brand ? "checked" : ""}> All Brands</label>` +
+                    brands.map(b => `<label class="filter-opt"><input type="radio" name="brand" value="${Friendz.esc(b.name)}" ${state.brand.toLowerCase() === b.name.toLowerCase() ? "checked" : ""}> ${Friendz.esc(b.name)} <span style="margin-left:auto;font-size:0.75rem;color:var(--text-muted);">${b.productCount}</span></label>`).join("");
+
+                document.querySelectorAll('input[name="cat"]').forEach(el => el.addEventListener("change", () => {
+                    state.category = el.value; state.page = 1; loadProducts();
+                }));
+                document.querySelectorAll('input[name="brand"]').forEach(el => el.addEventListener("change", () => {
+                    state.brand = el.value; state.page = 1; loadProducts();
+                }));
+            }
+
+            function updateHeading() {
+                const h = document.getElementById("catalogHeading");
+                const d = document.getElementById("catalogDesc");
+                const cr = document.getElementById("crumbCurrent");
+                if (state.q) {
+                    h.textContent = `Search: "${state.q}"`;
+                    d.textContent = "Showing matching items across product name, SKU, brand, and category.";
+                    cr.textContent = "Search";
+                } else if (state.category) {
+                    const cat = allCats.find(c => c.slug === state.category);
+                    h.textContent = cat ? cat.name : state.category;
+                    d.textContent = cat?.description || "Browse products in this category.";
+                    cr.textContent = cat ? cat.name : state.category;
+                    document.title = `${h.textContent} — FRIENDZ GIFT SHOP`;
+                } else if (state.bestseller) {
+                    h.textContent = "Bestselling Products"; d.textContent = "Our most loved stationery & gift essentials."; cr.textContent = "Bestsellers";
+                } else if (state.onSale) {
+                    h.textContent = "Special Offers"; d.textContent = "Products currently offered below MRP."; cr.textContent = "Offers";
+                } else {
+                    h.textContent = "All Products"; d.textContent = "Explore our full live inventory of stationery, art materials, gifts, and everyday essentials."; cr.textContent = "Shop";
+                }
+            }
+
+            async function loadProducts() {
+                syncUrl();
+                updateHeading();
+                const grid = document.getElementById("catalogGrid");
+                grid.innerHTML = Array.from({ length: 8 }, () => `<div class="skeleton" style="height:310px;"></div>`).join("");
+
+                // Support curated /api/brand/collections/:slug OR /collections/:slug
+                const pathCol = location.pathname.match(/^\/collections\/([^/]+)$/);
+                if (pathCol && !state.collection) state.collection = decodeURIComponent(pathCol[1]);
+
+                if (state.collection) {
+                    try {
+                        const res = await Friendz.api(`/api/brand/collections/${encodeURIComponent(state.collection)}`);
+                        document.getElementById("catalogHeading").textContent = res.collection.name;
+                        document.getElementById("catalogDesc").textContent = res.collection.description || "Curated FRIENDZ collection.";
+                        document.getElementById("crumbCurrent").textContent = res.collection.name;
+                        document.title = `${res.collection.name} — FRIENDZ GIFT SHOP`;
+                        document.getElementById("resultsSummary").innerHTML = `${res.products.length} curated item${res.products.length === 1 ? "" : "s"} &nbsp;<a href="https://wa.me/?text=${encodeURIComponent(`Explore ${res.collection.name} at FRIENDZ GIFT SHOP:\n${location.href}`)}" target="_blank" rel="noopener noreferrer" style="color:#0b5d36;font-weight:700;text-decoration:underline;">Share on WhatsApp</a>`;
+                        if (!res.products.length) {
+                            grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><h3>Collection is being updated</h3><p>Explore all products while we add more picks to this collection.</p><button type="button" class="btn btn-primary btn-sm" id="emptyResetBtn">View All Products</button></div>`;
+                            document.getElementById("emptyResetBtn")?.addEventListener("click", resetAll);
+                        } else {
+                            grid.innerHTML = res.products.map(p => Friendz.productCardHtml(p)).join("");
+                            Friendz.bindProductCards(grid);
+                        }
+                        document.getElementById("paginationWrap").innerHTML = "";
+                        return;
+                    } catch (err) {
+                        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>${Friendz.esc(err.message)}</p></div>`;
+                        return;
+                    }
+                }
+
+                const q = new URLSearchParams({
+                    page: String(state.page),
+                    limit: "16",
+                    sort: state.sort
+                });
+                if (state.q) q.set("q", state.q);
+                if (state.category) q.set("category", state.category);
+                if (state.brand) q.set("brand", state.brand);
+                if (state.minPrice) q.set("minPrice", state.minPrice);
+                if (state.maxPrice) q.set("maxPrice", state.maxPrice);
+                if (state.inStock) q.set("inStock", "true");
+                if (state.bestseller) q.set("bestseller", "true");
+                if (state.featured) q.set("featured", "true");
+                if (state.newArrival) q.set("newArrival", "true");
+                if (state.onSale) q.set("onSale", "true");
+                if (state.minRating) q.set("minRating", state.minRating);
+
+                try {
+                    const data = await Friendz.api(`/api/catalog/products?${q.toString()}`);
+                    const { products, pagination } = data;
+                    document.getElementById("resultsSummary").textContent = `${pagination.total} product${pagination.total === 1 ? "" : "s"} found`;
+
+                    if (products.length === 0) {
+                        grid.innerHTML = `
+                            <div class="empty-state" style="grid-column:1/-1;">
+                                <div class="empty-state-icon">🔍</div>
+                                <h3>No matching products found</h3>
+                                <p>Try clearing filters or searching for broader terms like "pen", "notebook", "gift", or "crayon".</p>
+                                <button type="button" class="btn btn-primary btn-sm" id="emptyResetBtn">View All Products</button>
+                            </div>`;
+                        document.getElementById("emptyResetBtn")?.addEventListener("click", resetAll);
+                        document.getElementById("paginationWrap").innerHTML = "";
+                        return;
+                    }
+
+                    grid.innerHTML = products.map(p => Friendz.productCardHtml(p)).join("");
+                    Friendz.bindProductCards(grid);
+
+                    const pg = document.getElementById("paginationWrap");
+                    if (pagination.totalPages <= 1) {
+                        pg.innerHTML = "";
+                    } else {
+                        let btns = `<button class="page-btn" data-pg="${pagination.page - 1}" ${pagination.page <= 1 ? "disabled" : ""}>← Prev</button>`;
+                        for (let i = 1; i <= pagination.totalPages; i++) {
+                            btns += `<button class="page-btn ${i === pagination.page ? "active" : ""}" data-pg="${i}">${i}</button>`;
+                        }
+                        btns += `<button class="page-btn" data-pg="${pagination.page + 1}" ${pagination.page >= pagination.totalPages ? "disabled" : ""}>Next →</button>`;
+                        pg.innerHTML = btns;
+                        pg.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => {
+                            state.page = Number(b.dataset.pg);
+                            loadProducts();
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                        }));
+                    }
+                } catch (err) {
+                    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>${Friendz.esc(err.message)}</p></div>`;
+                }
+            }
+
+            function resetAll() {
+                Object.assign(state, { q: "", collection: "", category: "", brand: "", minPrice: "", maxPrice: "", inStock: false, bestseller: false, featured: false, newArrival: false, onSale: false, minRating: "", sort: "recommended", page: 1 });
+                document.getElementById("filterMinPrice").value = "";
+                document.getElementById("filterMaxPrice").value = "";
+                document.getElementById("filterInStock").checked = false;
+                document.getElementById("filterBestseller").checked = false;
+                document.getElementById("filterNewArrival").checked = false;
+                document.getElementById("filterOnSale").checked = false;
+                document.getElementById("filterRating").value = "";
+                document.getElementById("sortSelect").value = "recommended";
+                loadFacets().then(loadProducts);
+            }
+
+            document.addEventListener("friendz:ready", async () => {
+                document.getElementById("filterMinPrice").value = state.minPrice;
+                document.getElementById("filterMaxPrice").value = state.maxPrice;
+                document.getElementById("filterInStock").checked = state.inStock;
+                document.getElementById("filterBestseller").checked = state.bestseller;
+                document.getElementById("filterNewArrival").checked = state.newArrival;
+                document.getElementById("filterOnSale").checked = state.onSale;
+                document.getElementById("filterRating").value = state.minRating;
+                document.getElementById("sortSelect").value = state.sort;
+
+                document.getElementById("applyPriceBtn").addEventListener("click", () => {
+                    state.minPrice = document.getElementById("filterMinPrice").value;
+                    state.maxPrice = document.getElementById("filterMaxPrice").value;
+                    state.page = 1; loadProducts();
+                });
+                ["filterInStock", "filterBestseller", "filterNewArrival", "filterOnSale"].forEach(id => {
+                    document.getElementById(id).addEventListener("change", e => {
+                        const map = { filterInStock: "inStock", filterBestseller: "bestseller", filterNewArrival: "newArrival", filterOnSale: "onSale" };
+                        state[map[id]] = e.target.checked; state.page = 1; loadProducts();
+                    });
+                });
+                document.getElementById("filterRating").addEventListener("change", e => { state.minRating = e.target.value; state.page = 1; loadProducts(); });
+                document.getElementById("sortSelect").addEventListener("change", e => { state.sort = e.target.value; state.page = 1; loadProducts(); });
+                document.getElementById("clearFiltersBtn").addEventListener("click", resetAll);
+                document.getElementById("toggleFiltersMobile").addEventListener("click", () => {
+                    document.getElementById("filtersPanel").classList.toggle("open");
+                });
+
+                await loadFacets();
+                await loadProducts();
+            });
+        })();
+    </script>
+</body>
+</html>

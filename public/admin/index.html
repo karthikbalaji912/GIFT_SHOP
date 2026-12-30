@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Console — FRIENDZ GIFT SHOP</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+    <!-- AUTH LOGIN GATE (No hardcoded PINs — real JWT + bcrypt RBAC!) -->
+    <div id="adminLoginScreen" class="admin-login-screen">
+        <div class="admin-login-card">
+            <div class="admin-login-head">
+                <img src="/assets/logo-400.webp" alt="FRIENDZ Logo">
+                <h1>FRIENDZ GIFT SHOP</h1>
+                <p style="color:#d2e1da;font-size:0.82rem;margin-top:4px;">Executive Management &amp; Brand Console</p>
+            </div>
+            <div class="admin-login-body">
+                <form id="adminLoginForm">
+                    <div class="fg"><label>Email Address</label><input type="email" id="alEmail" class="fc" required autocomplete="email" placeholder="admin@example.com"></div>
+                    <div class="fg"><label>Password</label><input type="password" id="alPass" class="fc" required autocomplete="current-password"></div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;">Sign In to Console</button>
+                    <p id="alErr" style="color:var(--crimson-600);font-size:0.82rem;margin-top:10px;text-align:center;"></p>
+                </form>
+                <div style="text-align:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);">
+                    Need an admin account? Run <code>npm run create-admin</code> on the server.<br>
+                    <a href="/" style="color:var(--emerald-800);font-weight:700;display:inline-block;margin-top:6px;">← Return to Customer Store</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN APPLICATION SHELL -->
+    <div id="adminShell" class="admin-shell" style="display:none;">
+        <div class="sb-overlay" id="sbOverlay"></div>
+        <aside class="admin-sidebar" id="adminSidebar">
+            <div class="sb-brand">
+                <img src="/assets/logo-400.webp" alt="FRIENDZ">
+                <div>
+                    <strong>FRIENDZ</strong>
+                    <span>Management Suite</span>
+                </div>
+            </div>
+            <nav class="sb-nav" id="sbNav">
+                <div class="sb-section">Overview</div>
+                <button class="sb-btn active" data-view="dashboard">📊 Dashboard</button>
+                <button class="sb-btn" data-view="orders">🛍️ Orders</button>
+                <button class="sb-btn" data-view="brand">✨ Brand &amp; Homepage</button>
+
+                <div class="sb-section">Catalog &amp; Stock</div>
+                <button class="sb-btn" data-view="products">📦 Products</button>
+                <button class="sb-btn" data-view="imageAudit">🖼️ Image Audit</button>
+                <button class="sb-btn" data-view="inventory">🔄 Inventory &amp; QR POS</button>
+                <button class="sb-btn" data-view="deadStock">🧊 Dead Stock</button>
+                <button class="sb-btn" data-view="categories">🗂️ Categories</button>
+
+                <div class="sb-section">Finance &amp; Reports</div>
+                <button class="sb-btn" data-view="profits">💰 Profits &amp; Expenses</button>
+                <button class="sb-btn" data-view="payments">🆔 Aadhaar &amp; Payments</button>
+                <button class="sb-btn" data-view="reports">📈 Daily Reports &amp; CSV</button>
+
+                <div class="sb-section">Engagement</div>
+                <button class="sb-btn" data-view="whatsapp">💬 WhatsApp Hub</button>
+                <button class="sb-btn" data-view="customers">👥 Customers</button>
+                <button class="sb-btn" data-view="coupons">🏷️ Coupons</button>
+                <button class="sb-btn" data-view="reviews">⭐ Reviews &amp; Returns</button>
+                <button class="sb-btn" data-view="messages">✉️ Inquiries &amp; Newsletter</button>
+
+                <div class="sb-section">System</div>
+                <button class="sb-btn" data-view="notifications">🤖 Telegram Logs</button>
+                <button class="sb-btn" data-view="settings">⚙️ Store Settings</button>
+                <button class="sb-btn" data-view="audit">🛡️ Audit Logs</button>
+            </nav>
+            <div class="sb-footer">
+                <button type="button" id="closeShopBtn" class="btn-close-shop">🔴 Close Shop</button>
+                <div style="display:flex;gap:6px;">
+                    <a href="/" target="_blank" class="btn btn-soft btn-sm" style="flex:1;">Storefront ↗</a>
+                    <button type="button" id="adminLogoutBtn" class="btn btn-soft btn-sm" style="flex:1;">Sign Out</button>
+                </div>
+            </div>
+        </aside>
+
+        <div class="admin-main">
+            <header class="admin-topbar">
+                <div class="admin-topbar-left">
+                    <button type="button" class="mobile-sb-toggle" id="mobileSbToggle">☰</button>
+                    <h1 id="viewTitle">Dashboard</h1>
+                    <span class="shop-status-pill open" id="shopStatusPill">● OPEN</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;font-size:0.8rem;color:var(--muted);">
+                    <span id="adminClock"></span>
+                    <strong id="adminUserEmail" style="color:var(--emerald-900);"></strong>
+                </div>
+            </header>
+            <main class="admin-content" id="adminContent"></main>
+        </div>
+    </div>
+
+    <!-- Reusable Modal -->
+    <div class="modal-bg" id="adminModal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 id="admModalTitle">Modal</h3>
+                <button type="button" id="admModalClose" style="background:none;border:none;color:var(--gold-400);font-size:1.5rem;">&times;</button>
+            </div>
+            <div class="modal-body" id="admModalBody"></div>
+        </div>
+    </div>
+    <div class="toasts" id="admToasts"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="/admin/admin.js"></script>
+</body>
+</html>

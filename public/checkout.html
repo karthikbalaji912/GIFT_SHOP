@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout — FRIENDZ GIFT SHOP</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/pages.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <section class="page-hero-strip">
+        <div class="container">
+            <div style="display:flex;align-items:center;gap:14px;">
+                <img src="/assets/logo-400.webp" alt="FRIENDZ" style="width:48px;height:48px;object-fit:contain;border-radius:50%;border:1.5px solid var(--gold-400);">
+                <div>
+                    <div class="breadcrumb" style="margin-bottom:2px;"><a href="/cart.html">Cart</a><span>/</span><span>Secure Checkout</span></div>
+                    <h1 style="font-size:1.75rem;">Checkout</h1>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="container" id="checkoutRoot">
+        <div class="skeleton" style="height:360px;margin:36px 0;"></div>
+    </main>
+
+    <div id="site-footer"></div>
+    <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+    <script src="/js/core.js"></script>
+    <script>
+        (function () {
+            let step = 1;
+            let savedAddresses = [];
+            let previewTotals = null;
+            let placedOrder = null;
+            const idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : `frz-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+            const formState = {
+                name: "", email: "", phone: "",
+                fullName: "", addrPhone: "", line1: "", line2: "", landmark: "", city: "", state: "", pincode: "",
+                shippingMethod: "standard",
+                paymentMethod: "COD",
+                upiRef: "",
+                customerNote: "",
+                giftWrapRequested: false,
+                giftMessage: ""
+            };
+
+            async function refreshTotals() {
+                const rawItems = (Friendz.cart.items || []).map(i => ({ sku: i.sku, variantSku: i.variantSku || "", quantity: i.quantity }));
+                if (rawItems.length === 0) return;
+                previewTotals = await Friendz.api("/api/cart/price-preview", {
+                    method: "POST",
+                    body: { items: rawItems, couponCode: Friendz.cart.couponCode || "", shippingMethod: formState.shippingMethod, giftWrapRequested: formState.giftWrapRequested }
+                });
+            }
+
+            function renderOrderSummaryCard() {
+                const t = previewTotals || Friendz.cart;
+                return `
+                    <aside class="panel-card" style="position:sticky;top:96px;">
+                        <h3>Order Summary</h3>
+                        <div style="max-height:240px;overflow-y:auto;margin-bottom:12px;">
+                            ${(t.items || []).map(i => `
+                                <div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--ivory-100);align-items:center;">
+                                    <img src="${Friendz.esc(Friendz.imgSrc(i.image))}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px;">
+                                    <div style="flex:1;min-width:0;font-size:0.84rem;">
+                                        <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${Friendz.esc(i.name)}</div>
+                                        <div style="color:var(--text-muted);">Qty ${i.quantity}${i.variantLabel ? ` · ${Friendz.esc(i.variantLabel)}` : ""}</div>
+                                    </div>
+                                    <strong style="font-size:0.88rem;">${Friendz.inr(i.lineTotal)}</strong>
+                                </div>
+                            `).join("")}
+                        </div>
+                        <div class="summary-row"><span>Subtotal</span><strong>${Friendz.inr(t.subtotal)}</strong></div>
+                        ${t.couponDiscount > 0 ? `<div class="summary-row" style="color:var(--success);"><span>Coupon (${Friendz.esc(t.couponCode)})</span><strong>− ${Friendz.inr(t.couponDiscount)}</strong></div>` : ""}
+                        <div class="summary-row"><span>Shipping (${Friendz.esc(formState.shippingMethod)})</span><strong>${t.shippingCharge > 0 ? Friendz.inr(t.shippingCharge) : "FREE"}</strong></div>
+                        ${t.giftWrapping?.enabled ? `<div class="summary-row"><span>Gift Wrapping</span><strong>${Friendz.inr(t.giftWrapping.fee)}</strong></div>` : ""}
+                        ${t.taxAmount > 0 ? `<div class="summary-row"><span>${Friendz.esc(t.taxLabel || "GST")} (${t.taxRate}%)</span><strong>${Friendz.inr(t.taxAmount)}</strong></div>` : ""}
+                        <div class="summary-row grand"><span>Total Payable</span><span>${Friendz.inr(t.grandTotal)}</span></div>
+                        <button type="button" class="btn btn-whatsapp-outline btn-sm btn-block" id="ckHelpWaBtn" style="margin-top:14px;">Questions? Chat on WhatsApp</button>
+                    </aside>
+                `;
+            }
+
+            function renderStepper() {
+                const labels = ["Customer", "Address", "Shipping", "Payment", "Review"];
+                return `<div class="stepper">${labels.map((l, idx) => {
+                    const n = idx + 1;
+                    const cls = n === step ? "active" : n < step ? "done" : "";
+                    return `<div class="step-pill ${cls}"><span class="step-num">${n < step ? "✓" : n}</span><span>${l}</span></div>`;
+                }).join("")}</div>`;
+            }
+
+            function renderConfirmation(order) {
+                const root = document.getElementById("checkoutRoot");
+                root.innerHTML = `
+                    <div style="max-width:740px;margin:40px auto 64px;">
+                        <div class="panel-card" style="text-align:center;border-top:4px solid var(--gold-500);">
+                            <img src="/assets/logo-400.webp" alt="FRIENDZ" style="width:76px;height:76px;object-fit:contain;border-radius:50%;margin:0 auto 14px;border:2px solid var(--gold-500);">
+                            <span class="badge badge-stock-ok" style="margin-bottom:10px;">Order Confirmed</span>
+                            <h2 style="font-size:2rem;margin-bottom:8px;">Thank You, ${Friendz.esc(order.customer.name)}!</h2>
+                            <p style="color:var(--text-muted);margin-bottom:18px;">Your order <strong>${Friendz.esc(order.orderNumber)}</strong> has been received and inventory is reserved.</p>
+
+                            <div style="background:var(--ivory-50);border:1px solid var(--border);border-radius:12px;padding:18px;text-align:left;margin:20px 0;">
+                                <div class="summary-row"><span>Order Number</span><strong>${Friendz.esc(order.orderNumber)}</strong></div>
+                                <div class="summary-row"><span>Payment Method</span><strong>${Friendz.esc(order.paymentMethod)} (${Friendz.esc(order.paymentStatus.toUpperCase())})</strong></div>
+                                <div class="summary-row"><span>Delivery To</span><span style="text-align:right;max-width:340px;">${Friendz.esc(order.shippingAddress.line1)}, ${Friendz.esc(order.shippingAddress.city)} - ${Friendz.esc(order.shippingAddress.pincode)}</span></div>
+                                <div class="summary-row grand"><span>Grand Total</span><span>${Friendz.inr(order.grandTotal)}</span></div>
+                            </div>
+
+                            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:20px;">
+                                <button type="button" class="btn btn-whatsapp" id="sendOrderWaBtn">Send Order Details on WhatsApp</button>
+                                <a href="/api/orders/${encodeURIComponent(order.orderNumber)}/invoice?phone=${encodeURIComponent(order.customer.phone)}" target="_blank" class="btn btn-gold">Download PDF Invoice</a>
+                                <a href="/track-order.html?order=${encodeURIComponent(order.orderNumber)}&phone=${encodeURIComponent(order.customer.phone)}" class="btn btn-primary">Track Order</a>
+                                <a href="/shop.html" class="btn btn-outline">Continue Shopping</a>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                document.getElementById("sendOrderWaBtn")?.addEventListener("click", () => {
+                    Friendz.logAndOpenWa({
+                        enquiryType: "support",
+                        orderNumber: order.orderNumber,
+                        customerName: order.customer?.name || "",
+                        phone: order.customer?.phone || "",
+                        message: Friendz.buildOrderWaMessage(order)
+                    });
+                });
+            }
+
+            async function submitOrder(btn) {
+                btn.disabled = true;
+                btn.textContent = "Placing Order…";
+                try {
+                    const payload = {
+                        idempotencyKey,
+                        customer: { name: formState.name, email: formState.email, phone: formState.phone },
+                        shippingAddress: {
+                            fullName: formState.fullName || formState.name,
+                            phone: formState.addrPhone || formState.phone,
+                            line1: formState.line1,
+                            line2: formState.line2,
+                            landmark: formState.landmark,
+                            city: formState.city,
+                            state: formState.state,
+                            pincode: formState.pincode
+                        },
+                        shippingMethod: formState.shippingMethod,
+                        paymentMethod: formState.paymentMethod,
+                        upiRef: formState.upiRef,
+                        couponCode: Friendz.cart.couponCode || "",
+                        customerNote: formState.customerNote,
+                        giftWrapRequested: formState.giftWrapRequested,
+                        giftMessage: formState.giftMessage,
+                        items: (Friendz.cart.items || []).map(i => ({ sku: i.sku, variantSku: i.variantSku || "", quantity: i.quantity }))
+                    };
+
+                    const res = await Friendz.api("/api/orders", { method: "POST", body: payload });
+
+                    if (formState.paymentMethod === "RAZORPAY" && res.razorpay) {
+                        if (typeof Razorpay === "undefined") {
+                            throw new Error("Razorpay Checkout script failed to load. Please retry or choose COD.");
+                        }
+                        const rzp = new Razorpay({
+                            key: res.razorpay.keyId,
+                            amount: res.razorpay.amount,
+                            currency: res.razorpay.currency,
+                            name: Friendz.settings?.storeName || "FRIENDZ GIFT SHOP",
+                            description: `Order ${res.order.orderNumber}`,
+                            image: "/assets/logo-400.webp",
+                            order_id: res.razorpay.orderId,
+                            prefill: { name: formState.name, email: formState.email, contact: formState.phone },
+                            theme: { color: "#0B3D2C" },
+                            handler: async paymentResp => {
+                                try {
+                                    const verified = await Friendz.api("/api/orders/verify-payment", {
+                                        method: "POST",
+                                        body: { orderNumber: res.order.orderNumber, ...paymentResp }
+                                    });
+                                    Friendz.clearGuestCart();
+                                    await Friendz.refreshCart();
+                                    placedOrder = verified.order;
+                                    renderConfirmation(placedOrder);
+                                } catch (vErr) {
+                                    Friendz.toast(vErr.message, "error");
+                                    btn.disabled = false; btn.textContent = "Place Order";
+                                }
+                            },
+                            modal: {
+                                ondismiss: () => {
+                                    Friendz.toast("Payment was cancelled. Order is pending payment.", "warning");
+                                    btn.disabled = false; btn.textContent = "Place Order";
+                                }
+                            }
+                        });
+                        rzp.open();
+                        return;
+                    }
+
+                    Friendz.clearGuestCart();
+                    await Friendz.refreshCart();
+                    placedOrder = res.order;
+                    renderConfirmation(placedOrder);
+                    Friendz.toast("Order placed successfully!");
+                } catch (err) {
+                    Friendz.toast(err.message, "error");
+                    btn.disabled = false;
+                    btn.textContent = "Place Order";
+                }
+            }
+
+            async function render() {
+                if (placedOrder) return renderConfirmation(placedOrder);
+                const root = document.getElementById("checkoutRoot");
+                const s = Friendz.settings || {};
+
+                if (!Friendz.cart.items || Friendz.cart.items.length === 0) {
+                    root.innerHTML = `<div style="padding:56px 0;"><div class="empty-state"><h3>Your cart is empty</h3><p>Add items before proceeding to checkout.</p><a href="/shop.html" class="btn btn-primary">Shop Now</a></div></div>`;
+                    return;
+                }
+
+                if (s.isShopOpen === false && !s.allowOrdersWhenClosed) {
+                    root.innerHTML = `<div style="padding:56px 0;"><div class="empty-state"><div class="empty-state-icon">🏪</div><h3>Store Currently Closed</h3><p>${Friendz.esc(s.closedMessage || "We're closed right now. Please check back when we reopen.")}</p><a href="/shop.html" class="btn btn-outline">Continue Browsing</a></div></div>`;
+                    return;
+                }
+
+                await refreshTotals();
+
+                let stepHtml = "";
+                if (step === 1) {
+                    stepHtml = `
+                        <h2>1. Customer Information</h2>
+                        ${!Friendz.user ? `<p class="form-hint" style="margin-bottom:14px;">Already have an account? <a href="/account.html?next=/checkout.html" style="color:var(--emerald-800);font-weight:700;">Sign in</a> to auto-fill saved addresses, or continue as guest.</p>` : ""}
+                        <div class="form-group"><label class="form-label">Full Name *</label><input id="ckName" class="form-control" value="${Friendz.esc(formState.name)}" required></div>
+                        <div class="form-row">
+                            <div class="form-group"><label class="form-label">Mobile Number (10 digits) *</label><input id="ckPhone" class="form-control" value="${Friendz.esc(formState.phone)}" required></div>
+                            <div class="form-group"><label class="form-label">Email (for order updates)</label><input id="ckEmail" type="email" class="form-control" value="${Friendz.esc(formState.email)}"></div>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="ckNext1">Continue to Delivery Address →</button>
+                    `;
+                } else if (step === 2) {
+                    const addrPicker = savedAddresses.length > 0 ? `
+                        <div style="margin-bottom:16px;">
+                            <span class="form-label">Saved Addresses</span>
+                            ${savedAddresses.map((a, idx) => `<label class="option-card"><input type="radio" name="savedAddr" value="${idx}"><div><strong>${Friendz.esc(a.label)} — ${Friendz.esc(a.fullName)}</strong><div style="font-size:0.84rem;color:var(--text-muted);">${Friendz.esc(a.line1)}, ${Friendz.esc(a.city)}, ${Friendz.esc(a.state)} - ${Friendz.esc(a.pincode)}</div></div></label>`).join("")}
+                        </div>` : "";
+                    stepHtml = `
+                        <h2>2. Delivery Address</h2>
+                        ${addrPicker}
+                        <div class="form-row">
+                            <div class="form-group"><label class="form-label">Recipient Name *</label><input id="ckFullName" class="form-control" value="${Friendz.esc(formState.fullName || formState.name)}"></div>
+                            <div class="form-group"><label class="form-label">Delivery Phone *</label><input id="ckAddrPhone" class="form-control" value="${Friendz.esc(formState.addrPhone || formState.phone)}"></div>
+                        </div>
+                        <div class="form-group"><label class="form-label">Address Line 1 *</label><input id="ckLine1" class="form-control" placeholder="House/Flat No., Street, Area" value="${Friendz.esc(formState.line1)}"></div>
+                        <div class="form-row">
+                            <div class="form-group"><label class="form-label">Address Line 2</label><input id="ckLine2" class="form-control" value="${Friendz.esc(formState.line2)}"></div>
+                            <div class="form-group"><label class="form-label">Landmark</label><input id="ckLandmark" class="form-control" value="${Friendz.esc(formState.landmark)}"></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label class="form-label">City *</label><input id="ckCity" class="form-control" value="${Friendz.esc(formState.city)}"></div>
+                            <div class="form-group"><label class="form-label">State *</label><input id="ckState" class="form-control" value="${Friendz.esc(formState.state)}"></div>
+                        </div>
+                        <div class="form-group"><label class="form-label">6-Digit PIN Code *</label><input id="ckPin" class="form-control" maxlength="6" value="${Friendz.esc(formState.pincode)}" style="max-width:220px;"></div>
+                        <div style="display:flex;gap:10px;">
+                            <button type="button" class="btn btn-soft" id="ckBack2">← Back</button>
+                            <button type="button" class="btn btn-primary" id="ckNext2">Continue to Shipping →</button>
+                        </div>
+                    `;
+                } else if (step === 3) {
+                    const stdCharge = (s.freeShippingThreshold > 0 && (previewTotals?.subtotal - (previewTotals?.couponDiscount || 0)) >= s.freeShippingThreshold) ? "FREE" : Friendz.inr(s.shippingCharge ?? 40);
+                    stepHtml = `
+                        <h2>3. Shipping Method</h2>
+                        <label class="option-card"><input type="radio" name="shipM" value="standard" ${formState.shippingMethod === "standard" ? "checked" : ""}><div><strong>Standard Delivery — ${stdCharge}</strong><div class="form-hint">${Friendz.esc(s.deliveryEstimateStandard || "3–5 business days")}</div></div></label>
+                        <label class="option-card"><input type="radio" name="shipM" value="express" ${formState.shippingMethod === "express" ? "checked" : ""}><div><strong>Express Delivery — ${Friendz.inr(s.expressShippingCharge ?? 90)}</strong><div class="form-hint">${Friendz.esc(s.deliveryEstimateExpress || "1–2 business days")}</div></div></label>
+                        <label class="option-card"><input type="radio" name="shipM" value="pickup" ${formState.shippingMethod === "pickup" ? "checked" : ""}><div><strong>Store Pickup — FREE</strong><div class="form-hint">Pick up directly from FRIENDZ GIFT SHOP when packed.</div></div></label>
+                        ${previewTotals?.giftWrapping?.available ? `
+                            <label class="option-card" style="margin-top:12px;">
+                                <input type="checkbox" id="ckGiftWrap" ${formState.giftWrapRequested ? "checked" : ""}>
+                                <div><strong>${Friendz.esc(previewTotals.giftWrapping.label)} — ${Friendz.inr(previewTotals.giftWrapping.unitFee)}</strong><div class="form-hint">${Friendz.esc(previewTotals.giftWrapping.description || "")}</div></div>
+                            </label>
+                        ` : ""}
+                        <div class="form-group" style="margin-top:14px;"><label class="form-label">Personal Gift Message (optional)</label><textarea id="ckGiftMsg" class="form-control" rows="2" maxlength="400" placeholder="Write a warm note to include inside the gift…">${Friendz.esc(formState.giftMessage)}</textarea></div>
+                        <div class="form-group"><label class="form-label">Delivery Note (optional)</label><textarea id="ckNote" class="form-control" rows="2" placeholder="Delivery preference…">${Friendz.esc(formState.customerNote)}</textarea></div>
+                        <div style="display:flex;gap:10px;">
+                            <button type="button" class="btn btn-soft" id="ckBack3">← Back</button>
+                            <button type="button" class="btn btn-primary" id="ckNext3">Continue to Payment →</button>
+                        </div>
+                    `;
+                } else if (step === 4) {
+                    stepHtml = `
+                        <h2>4. Payment Method</h2>
+                        ${s.codEnabled !== false ? `<label class="option-card"><input type="radio" name="payM" value="COD" ${formState.paymentMethod === "COD" ? "checked" : ""}><div><strong>Cash on Delivery (COD)</strong><div class="form-hint">Pay cash upon receiving your order at your doorstep.</div></div></label>` : ""}
+                        ${s.upiEnabled ? `
+                            <label class="option-card"><input type="radio" name="payM" value="UPI" ${formState.paymentMethod === "UPI" ? "checked" : ""}><div><strong>UPI Transfer (Manual Verification)</strong><div class="form-hint">Pay to UPI ID: <strong>${Friendz.esc(s.upiId)}</strong> (${Friendz.esc(s.upiPayeeName || s.storeName)}) and enter your UTR/reference below.</div></div></label>
+                            ${formState.paymentMethod === "UPI" ? `<div class="form-group"><label class="form-label">UPI Transaction / UTR Reference (optional now, required for verification)</label><input id="ckUpiRef" class="form-control" value="${Friendz.esc(formState.upiRef)}" placeholder="e.g. 423198765432"></div>` : ""}
+                        ` : `<div style="background:var(--ivory-100);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;"><strong>UPI Payment:</strong> Not configured yet (store owner can enable UPI ID in Admin Settings).</div>`}
+                        ${s.razorpayEnabled ? `
+                            <label class="option-card"><input type="radio" name="payM" value="RAZORPAY" ${formState.paymentMethod === "RAZORPAY" ? "checked" : ""}><div><strong>Online Payment (Razorpay)</strong><div class="form-hint">Cards, Netbanking, UPI &amp; Wallets verified securely on our server.</div></div></label>
+                        ` : `<div style="background:var(--gold-100);border:1px solid var(--gold-500);border-radius:10px;padding:12px 14px;font-size:0.84rem;color:var(--emerald-900);margin-bottom:14px;"><strong>Online Gateway (Razorpay):</strong> Ready for activation — configure <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> in server <code>.env</code> to enable live online payments. We never simulate fake online payments.</div>`}
+                        <div style="display:flex;gap:10px;">
+                            <button type="button" class="btn btn-soft" id="ckBack4">← Back</button>
+                            <button type="button" class="btn btn-primary" id="ckNext4">Review Order →</button>
+                        </div>
+                    `;
+                } else {
+                    const t = previewTotals || Friendz.cart;
+                    stepHtml = `
+                        <h2>5. Review &amp; Confirm Order</h2>
+                        <div style="background:var(--ivory-50);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:18px;font-size:0.9rem;">
+                            <p><strong>Customer:</strong> ${Friendz.esc(formState.name)} · ${Friendz.esc(formState.phone)} ${formState.email ? `· ${Friendz.esc(formState.email)}` : ""}</p>
+                            <p style="margin-top:6px;"><strong>Deliver To:</strong> ${formState.shippingMethod === "pickup" ? "Store Pickup" : `${Friendz.esc(formState.line1)}, ${Friendz.esc(formState.city)}, ${Friendz.esc(formState.state)} - ${Friendz.esc(formState.pincode)}`}</p>
+                            <p style="margin-top:6px;"><strong>Shipping:</strong> ${formState.shippingMethod.toUpperCase()} &nbsp;|&nbsp; <strong>Payment:</strong> ${formState.paymentMethod}</p>
+                        </div>
+                        <p class="form-hint" style="margin-bottom:16px;">By placing this order, stock will be checked atomically and all totals recalculated securely on the server (${Friendz.inr(t.grandTotal)}).</p>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-soft" id="ckBack5">← Back</button>
+                            <button type="button" class="btn btn-gold btn-lg" id="placeOrderBtn">Place Order · ${Friendz.inr(t.grandTotal)}</button>
+                        </div>
+                    `;
+                }
+
+                root.innerHTML = `
+                    <div class="two-col-layout">
+                        <div class="panel-card">
+                            ${renderStepper()}
+                            ${stepHtml}
+                        </div>
+                        ${renderOrderSummaryCard()}
+                    </div>
+                `;
+
+                // Bind step handlers
+                document.getElementById("ckNext1")?.addEventListener("click", () => {
+                    formState.name = document.getElementById("ckName").value.trim();
+                    formState.phone = document.getElementById("ckPhone").value.trim();
+                    formState.email = document.getElementById("ckEmail").value.trim();
+                    if (formState.name.length < 2 || formState.phone.replace(/\D/g, "").length < 10) {
+                        Friendz.toast("Enter your name and a valid 10-digit mobile number.", "error"); return;
+                    }
+                    step = 2; render();
+                });
+
+                document.querySelectorAll('input[name="savedAddr"]').forEach(r => r.addEventListener("change", () => {
+                    const a = savedAddresses[Number(r.value)];
+                    if (!a) return;
+                    formState.fullName = a.fullName; formState.addrPhone = a.phone;
+                    formState.line1 = a.line1; formState.line2 = a.line2 || "";
+                    formState.landmark = a.landmark || ""; formState.city = a.city;
+                    formState.state = a.state; formState.pincode = a.pincode;
+                    render();
+                }));
+
+                document.getElementById("ckBack2")?.addEventListener("click", () => { step = 1; render(); });
+                document.getElementById("ckNext2")?.addEventListener("click", () => {
+                    formState.fullName = document.getElementById("ckFullName").value.trim();
+                    formState.addrPhone = document.getElementById("ckAddrPhone").value.trim();
+                    formState.line1 = document.getElementById("ckLine1").value.trim();
+                    formState.line2 = document.getElementById("ckLine2").value.trim();
+                    formState.landmark = document.getElementById("ckLandmark").value.trim();
+                    formState.city = document.getElementById("ckCity").value.trim();
+                    formState.state = document.getElementById("ckState").value.trim();
+                    formState.pincode = document.getElementById("ckPin").value.trim();
+                    if (!formState.line1 || !formState.city || !formState.state || !/^[1-9]\d{5}$/.test(formState.pincode)) {
+                        Friendz.toast("Complete address and a valid 6-digit PIN code are required.", "error"); return;
+                    }
+                    step = 3; render();
+                });
+
+                document.querySelectorAll('input[name="shipM"]').forEach(r => r.addEventListener("change", () => {
+                    formState.shippingMethod = r.value; render();
+                }));
+                document.getElementById("ckGiftWrap")?.addEventListener("change", e => {
+                    formState.giftWrapRequested = e.target.checked; render();
+                });
+                document.getElementById("ckBack3")?.addEventListener("click", () => { step = 2; render(); });
+                document.getElementById("ckNext3")?.addEventListener("click", () => {
+                    formState.customerNote = document.getElementById("ckNote").value.trim();
+                    formState.giftMessage = document.getElementById("ckGiftMsg")?.value.trim() || "";
+                    step = 4; render();
+                });
+
+                document.querySelectorAll('input[name="payM"]').forEach(r => r.addEventListener("change", () => {
+                    formState.paymentMethod = r.value; render();
+                }));
+                document.getElementById("ckBack4")?.addEventListener("click", () => { step = 3; render(); });
+                document.getElementById("ckNext4")?.addEventListener("click", () => {
+                    const upiEl = document.getElementById("ckUpiRef");
+                    if (upiEl) formState.upiRef = upiEl.value.trim();
+                    step = 5; render();
+                });
+
+                document.getElementById("ckBack5")?.addEventListener("click", () => { step = 4; render(); });
+                document.getElementById("placeOrderBtn")?.addEventListener("click", e => submitOrder(e.currentTarget));
+                document.getElementById("ckHelpWaBtn")?.addEventListener("click", () => {
+                    Friendz.logAndOpenWa({ enquiryType: "cart", message: Friendz.buildCartWaMessage(previewTotals || Friendz.cart, { customerName: formState.name, pincode: formState.pincode, giftWrap: formState.giftWrapRequested, giftMessage: formState.giftMessage }) });
+                });
+            }
+
+            document.addEventListener("friendz:ready", async () => {
+                if (Friendz.user) {
+                    formState.name = Friendz.user.name || "";
+                    formState.email = Friendz.user.email || "";
+                    formState.phone = Friendz.user.phone || "";
+                    try {
+                        savedAddresses = await Friendz.api("/api/auth/addresses");
+                        const def = savedAddresses.find(a => a.isDefault) || savedAddresses[0];
+                        if (def) {
+                            formState.fullName = def.fullName; formState.addrPhone = def.phone;
+                            formState.line1 = def.line1; formState.line2 = def.line2 || "";
+                            formState.landmark = def.landmark || ""; formState.city = def.city;
+                            formState.state = def.state; formState.pincode = def.pincode;
+                        }
+                    } catch {}
+                }
+                render();
+            });
+        })();
+    </script>
+</body>
+</html>
